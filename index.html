@@ -844,7 +844,14 @@ const ACT={
   reqNo:b=>{const r=S.requests.find(x=>x.id===b.dataset.id);r.status='no';sysMsg(r.clientId,`教練無法接受 ${fmtD(r.date)} ${r.time} 的預約，可以再選其他時段`);save();render()},
   stuNew:()=>{slotCtx={type:'new'};slotSheet('申請預約新課','選一個時段送出，教練確認後才成立。')},
   stuRe:b=>{slotCtx={type:'re',sid:b.dataset.id};slotSheet('改期到哪個時段？','選好立即改期成立，並通知教練。')},
-  pickSlot:b=>{const d=b.dataset.d,t=b.dataset.t,cid=S.asClient,c=cl(cid);
+  pickSlot:b=>{if(!slotCtx)return;slotCtx.d=b.dataset.d;slotCtx.t=b.dataset.t;const cid=S.asClient,re=slotCtx.type==='re',s=re&&S.sessions.find(x=>x.id===slotCtx.sid);
+    sheet(`<h4>${re?'確定要改期嗎？':'確定要約這堂課嗎？'}</h4>
+    ${re&&s?`<div class="card" style="padding:12px 14px;margin-bottom:8px"><span class="sub">原本</span><br><b>${fmtD(s.date)} ${esc(s.time)}</b></div>`:''}
+    <div class="card" style="padding:12px 14px;margin-bottom:12px;border-color:var(--brand)"><span class="sub">${re?'改到':'預約時間'}</span><br><b class="num" style="font-size:26px">${fmtD(slotCtx.d)} ${esc(slotCtx.t)}</b><br><span class="sub">${esc(S.settings.coach)}・剩 ${cLeft(cid)} 堂</span></div>
+    <p class="note" style="margin:0 0 14px">${re?'按確定後立即改期，並通知教練。':`送出後要等教練確認才算約課成功。上課前 ${cancelH(cid)} 小時內取消會扣 1 堂。`}</p>
+    <div class="f" style="gap:8px"><button class="btn p w" data-act="slotYes">${re?'確定改期':'確定約課'}</button><button class="btn w" data-act="slotNo">${re?'不要改期':'取消約課'}</button></div>`)},
+  slotNo:()=>{slotCtx=null;closeSheet()},
+  slotYes:()=>{if(!slotCtx)return;const d=slotCtx.d,t=slotCtx.t,cid=S.asClient,c=cl(cid);
     if(slotCtx?.type==='new'){S.requests.push({id:uid(),clientId:cid,date:d,time:t,status:'pending',created:Date.now()});feed(cid,`${c.name} 申請預約 ${fmtD(d)} ${t}`);toast('已送出，等教練確認')}
     else if(slotCtx?.type==='re'){const s=S.sessions.find(x=>x.id===slotCtx.sid);if(!s)return;
       if(new Date()>=deadline(s,cid)){toast('已超過取消期限，不能改期');closeSheet();return}
