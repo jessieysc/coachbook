@@ -479,7 +479,7 @@ async function enterApp(){
 }
 let authMsgText='';
 function authMsg(t){authMsgText=t;const e=$('#authmsg');if(e)e.textContent=t}
-function authErr(m){return /Invalid login/i.test(m)?'Email 或密碼不正確':/already registered/i.test(m)?'這個 Email 已經註冊過了，請直接登入':/at least 6/i.test(m)?'密碼至少要 6 個字元':/rate limit/i.test(m)?'嘗試太多次，請稍後再試':m}
+function authErr(m){return /Invalid login/i.test(m)?'Email 或密碼不正確。如果還沒有帳號，請按「註冊新帳號」':/already registered/i.test(m)?'這個 Email 已經註冊過了，請直接登入':/at least 6/i.test(m)?'密碼至少要 6 個字元':/rate limit/i.test(m)?'嘗試太多次，請稍後再試':m}
 function vAuth(){
   const inv=new URLSearchParams(location.search).get('invite');
   return `${installCard()}<div class="card" style="padding:18px"><b style="font-size:21px">${inv?'教練邀請你加入教練手帳':'登入教練手帳'}</b>
@@ -487,7 +487,7 @@ function vAuth(){
   <form class="f" data-form="auth"><label>Email<input name="email" type="email" autocomplete="email" inputmode="email" required></label>
   <label>密碼（至少 6 個字元）<input name="pw" type="password" autocomplete="current-password" minlength="6" required></label>
   <button class="btn p" name="mode" value="in">登入</button><button class="btn" name="mode" value="up">註冊新帳號</button>
-  <p id="authmsg" class="note" style="color:var(--red);margin:0">${esc(authMsgText)}</p></form></div>`;
+  <p id="authmsg" class="note" style="color:var(--brandD);margin:0;font-size:15px">${esc(authMsgText)}</p></form></div>`;
 }
 function vOnboard(){
   const code=new URLSearchParams(location.search).get('invite')||'';
@@ -1059,10 +1059,15 @@ ACT.cfYes=()=>{const p=cfPending;cfPending=null;closeSheet();if(p)ACT[p.act](p.b
 ACT.cfNo=()=>{cfPending=null;closeSheet()};
 
 const F={
-  auth:(d,sub)=>{const email=d.get('email').trim(),pw=d.get('pw'),up=sub?.value==='up';authMsg('');
-    (async()=>{const r=up?await sb.auth.signUp({email,password:pw}):await sb.auth.signInWithPassword({email,password:pw});
+  auth:(d,sub)=>{const email=d.get('email').trim(),pw=d.get('pw'),up=sub?.value==='up';
+    const bs=document.querySelectorAll('form[data-form=auth] button');bs.forEach(b=>b.disabled=true);authMsg(up?'註冊中…':'登入中…');
+    (async()=>{let r;
+      try{r=up?await sb.auth.signUp({email,password:pw}):await sb.auth.signInWithPassword({email,password:pw})}
+      catch(e){r={error:{message:e.message||'連線失敗'}}}
+      bs.forEach(b=>b.disabled=false);
       if(r.error){authMsg(authErr(r.error.message));return}
-      if(up&&!r.data.session){authMsg('註冊成功，請先到信箱點確認信，再回來登入。');return}})();return'keep'},
+      if(up&&!r.data.session){authMsg('註冊成功，請先到信箱點確認信，再回來登入。');return}
+      authMsg('');if(r.data?.user&&(!ME||ME.id!==r.data.user.id)){ME=r.data.user;enterApp()}})();return'keep'},
   claim:d=>{const code=d.get('code').trim();if(!code)return'keep';
     (async()=>{const{error}=await sb.rpc('claim_invite',{p_code:code});if(error){toast(/邀請碼/.test(error.message)?'邀請碼不正確或已經用過，請跟教練確認':'綁定失敗：'+error.message);return}
       history.replaceState(null,'',location.pathname);toast('綁定成功！');await enterApp()})();return'keep'},
@@ -1122,7 +1127,7 @@ else if(CLOUD){
   render();
   sb.auth.getSession().then(({data})=>{ME=data.session?.user||null;if(ME)enterApp();else{AUTH='out';render()}});
   sb.auth.onAuthStateChange((ev,ses)=>{
-    if(ev==='SIGNED_IN'&&(!ME||ME.id!==ses.user.id)){ME=ses.user;enterApp()}
+    if(ev==='SIGNED_IN'&&ses&&(!ME||ME.id!==ses.user.id)){ME=ses.user;setTimeout(enterApp,0)}
     if(ev==='SIGNED_OUT'){ME=null;AUTH='out';S=blank();snap={};try{chan&&sb.removeChannel(chan)}catch(e){};authMsgText='';render()}});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&AUTH==='ready')scheduleReload(200)});
 }else{
