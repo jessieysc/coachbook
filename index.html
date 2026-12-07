@@ -756,7 +756,7 @@ function summary(s,a){
 
 /* ---------- 動作 ---------- */
 function shiftMonth(n){const[y,m]=R.cm.split('-').map(Number),d=new Date(y,m-1+n,1);R.cm=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;R.day=R.cm===today().slice(0,7)?today():R.cm+'-01';render()}
-function arm(a,t){if(a.dataset.armed)return true;a.dataset.armed=1;a._o=a.textContent;a.textContent=t;setTimeout(()=>{if(a.isConnected){delete a.dataset.armed;a.textContent=a._o}},3500);return false}
+function arm(){return true}
 function setSt(s,a,v){
   if(CH.includes(v)){if(!a.packageId){const p=pick(a.clientId);if(p)a.packageId=p.id;else toast(`${nm(a.clientId)} 沒有可扣的堂數，先記錄但未扣堂`)}}
   else a.packageId=null;
@@ -813,15 +813,7 @@ const ACT={
     S.clients=S.clients.filter(c=>c.id!==id);S.packages=S.packages.filter(p=>p.clientId!==id);S.messages=S.messages.filter(m=>m.clientId!==id);S.requests=S.requests.filter(r=>r.clientId!==id);
     S.sessions.forEach(s=>s.attendees=s.attendees.filter(a=>a.clientId!==id));S.sessions=S.sessions.filter(s=>s.attendees.length);
     save();hist=[];R.cid=null;R.tab='clients';render()},
-  delSess:()=>{const[s]=curAtt();if(!s)return;
-    const charged=s.attendees.filter(a=>CH.includes(a.st)).length,hasLog=s.attendees.some(a=>a.exercises.length);
-    sheet(`<h4>確定要刪除這堂課嗎？</h4>
-    <div class="card" style="padding:12px 14px;margin-bottom:12px"><b>${fmtD(s.date)} ${esc(s.time)}</b><br><span class="sub">${esc(sNames(s))}・${esc(s.venue||'未填地點')}</span></div>
-    <p style="margin:0 0 6px">刪除後無法復原${hasLog?'，這堂課的課表、筆記和影片也會一起刪掉':''}。</p>
-    ${charged?`<p style="margin:0 0 6px;color:var(--red)">這堂課已經扣了 ${charged} 堂，刪除後扣掉的堂數會退回給學員。</p>`:''}
-    <p class="note" style="margin:0 0 14px">如果只是學員沒來或要取消，建議用「取消」或「學員未到」，紀錄會保留。</p>
-    <div class="f" style="gap:8px"><button class="btn w" style="background:var(--red);border-color:var(--red);color:#fff" data-act="delSessYes">確定刪除</button><button class="btn w" data-act="close">不要刪除</button></div>`)},
-  delSessYes:()=>{const[s]=curAtt();if(s){S.sessions=S.sessions.filter(x=>x.id!==s.id);save()}closeSheet();back();toast('已刪除這堂課')},
+  delSess:()=>{const[s]=curAtt();if(s){S.sessions=S.sessions.filter(x=>x.id!==s.id);save()}back();toast('已刪除這堂課')},
   status:b=>{const[s,a]=curAtt(),v=b.dataset.v;a.note=$('#snote')?.value??a.note;const was=a.st;setSt(s,a,v);
     slog(s,`${nm(a.clientId)}：${AST[was][0]} → ${AST[v][0]}`);
     if(v==='cancel')sysMsg(a.clientId,`教練取消了 ${fmtD(s.date)} ${s.time} 的課，未扣堂`);
@@ -868,6 +860,42 @@ const ACT={
     else{setSt(s,a,'late');slog(s,'學員超過期限取消，扣 1 堂');feed(cid,`${nm(cid)} 取消了 ${when} 的課（超過期限，已扣 1 堂）`);toast(`已取消並扣 1 堂，剩 ${cLeft(cid)} 堂`)}
     save();render()}
 };
+/* ---------- 重要動作的確認畫面 ---------- */
+const wrapP=t=>`<p style="margin:0 0 8px">${t}</p>`;
+const box=t=>`<div class="card" style="padding:12px 14px;margin-bottom:10px">${t}</div>`;
+const CF={
+  status:b=>{const[s,a]=curAtt(),v=b.dataset.v,n=esc(nm(a.clientId)),w=box(`<b>${fmtD(s.date)} ${esc(s.time)}</b><br><span class="sub">${n}・目前剩 ${cLeft(a.clientId)} 堂</span>`);
+    return{done:{t:`確定完成 ${n} 的課嗎？`,b:w+wrapP('會從學員的堂數扣 1 堂。'),y:'確定完成並扣堂',n:'先不要'},
+      noshow:{t:`確定 ${n} 沒有來嗎？`,b:w+wrapP('標記「未到」會扣 1 堂，並留下紀錄。'),y:'確定未到並扣堂',n:'先不要',d:1},
+      cancel:{t:'確定取消這堂課嗎？',b:w+wrapP('不會扣堂，學員會收到取消通知。'),y:'確定取消',n:'不要取消',d:1},
+      booked:{t:'確定改回「已預約」嗎？',b:w+wrapP(CH.includes(a.st)?'這堂扣掉的 1 堂會退回給學員。':'這堂課會恢復成已預約。'),y:'確定改回',n:'先不要'}}[v]},
+  allDone:()=>{const[s]=curAtt(),l=s.attendees.filter(a=>a.st==='booked');
+    return{t:'確定全部完成嗎？',b:box(l.map(a=>`${esc(nm(a.clientId))}<span class="sub">・剩 ${cLeft(a.clientId)} 堂</span>`).join('<br>'))+wrapP(`這 ${l.length} 位學員會各扣 1 堂。`),y:'確定全部完成',n:'先不要'}},
+  waive:()=>{const[s,a]=curAtt();return{t:`確定退回 ${esc(nm(a.clientId))} 的 1 堂嗎？`,b:box(`<b>${fmtD(s.date)} ${esc(s.time)}</b>`)+wrapP('這堂課會變成「已取消」、不扣堂，並通知學員。'),y:'確定退回',n:'先不要'}},
+  sendSummary:()=>{const[s,a]=curAtt();a.note=$('#snote')?.value??a.note;
+    return{t:`把課後摘要傳給 ${esc(nm(a.clientId))}？`,b:`<pre style="white-space:pre-wrap;font:inherit;font-size:14px;background:var(--bg);padding:12px;border-radius:12px;margin:0 0 8px;max-height:40vh;overflow:auto">${esc(summary(s,a))}</pre>`,y:'確定傳送',n:'先不要'}},
+  reqOk:b=>{const r=S.requests.find(x=>x.id===b.dataset.id);return{t:'確定同意這筆預約嗎？',b:box(`<b>${fmtD(r.date)} ${esc(r.time)}</b><br><span class="sub">${esc(nm(r.clientId))}・剩 ${cLeft(r.clientId)} 堂</span>`)+wrapP('會排進你的課表，並通知學員預約成功。'),y:'確定同意',n:'先不要'}},
+  reqNo:b=>{const r=S.requests.find(x=>x.id===b.dataset.id);return{t:'確定婉拒這筆預約嗎？',b:box(`<b>${fmtD(r.date)} ${esc(r.time)}</b><br><span class="sub">${esc(nm(r.clientId))}</span>`)+wrapP('學員會收到通知，可以再選其他時段。'),y:'確定婉拒',n:'先不要',d:1}},
+  delEx:b=>{const e=curAtt()[1].exercises[+b.dataset.i];return{t:`刪除「${esc(e.name)}」這個動作？`,b:wrapP('這堂課記錄的組數和影片會一起刪掉。你的動作選單不受影響。'),y:'確定刪除',n:'取消刪除',d:1}},
+  delVid:()=>({t:'確定刪除這支影片嗎？',b:wrapP('刪除後無法復原。'),y:'確定刪除',n:'取消刪除',d:1}),
+  delMetric:()=>({t:'確定刪除這筆量測紀錄嗎？',b:wrapP('刪除後無法復原。'),y:'確定刪除',n:'取消刪除',d:1}),
+  libDel:b=>({t:`從選單移除「${esc(S.exLib[+b.dataset.i])}」？`,b:wrapP('已經記錄的課表不受影響，之後也可以再加回來。'),y:'確定移除',n:'取消',d:1}),
+  delSess:()=>{const[s]=curAtt();if(!s)return null;const ch=s.attendees.filter(a=>CH.includes(a.st)).length,lg=s.attendees.some(a=>a.exercises.length);
+    return{t:'確定要刪除這堂課嗎？',b:box(`<b>${fmtD(s.date)} ${esc(s.time)}</b><br><span class="sub">${esc(sNames(s))}・${esc(s.venue||'未填地點')}</span>`)+wrapP(`刪除後無法復原${lg?'，這堂課的課表、筆記和影片也會一起刪掉':''}。`)+(ch?`<p style="margin:0 0 8px;color:var(--red)">這堂課已經扣了 ${ch} 堂，刪除後扣掉的堂數會退回給學員。</p>`:'')+'<p class="note" style="margin:0 0 8px">如果只是學員沒來或要取消，建議用「取消」或「學員未到」，紀錄會保留。</p>',y:'確定刪除',n:'取消刪除',d:1}},
+  delClient:()=>{const c=cl(R.cid);return{t:`確定刪除學員「${esc(c.name)}」嗎？`,b:box(`剩 ${cLeft(c.id)} 堂・累計上課 ${cDone(c.id).length} 堂`)+wrapP('他的上課紀錄、堂數方案、訊息和影片都會一起刪除，無法復原。'),y:'確定刪除',n:'取消刪除',d:1}},
+  import:()=>{let d=null;try{d=migrate(JSON.parse($('#imp').value.trim()))}catch(e){}if(!d)return null;
+    return{t:'確定匯入這份備份嗎？',b:wrapP(`備份裡有 ${d.clients.length} 位學員、${d.sessions.length} 堂課。`)+wrapP('匯入會覆蓋你現在所有的資料，無法復原。'),y:'確定匯入',n:'取消匯入',d:1}},
+  reset:b=>b.dataset.k==='sample'?{t:'確定載入示範資料嗎？',b:wrapP('示範資料會覆蓋你現在所有的資料，無法復原。'),y:'確定載入',n:'取消',d:1}
+    :{t:'確定清空所有資料嗎？',b:wrapP('所有學員、課程、訊息和設定裡的資料都會刪除，無法復原。'),y:'確定清空',n:'取消清空',d:1},
+  stuCancel:b=>{const s=S.sessions.find(x=>x.id===b.dataset.id),cid=S.asClient,free=new Date()<deadline(s,cid);
+    return{t:free?'確定取消這堂課嗎？':'確定取消嗎？這次會扣 1 堂',b:box(`<b>${fmtD(s.date)} ${esc(s.time)}</b><br><span class="sub">${esc(s.venue||'')}・剩 ${cLeft(cid)} 堂</span>`)+wrapP(free?'在取消期限內，不會扣堂。':`已超過取消期限（上課前 ${cancelH(cid)} 小時），取消會扣 1 堂。`),y:free?'確定取消':'確定取消並扣 1 堂',n:'不要取消',d:1}}
+};
+let cfPending=null;
+function askConfirm(act,b){const f=CF[act];if(!f)return false;const o=f(b);if(!o)return false;cfPending={act,b};
+  sheet(`<h4>${o.t}</h4>${o.b||''}<div class="f" style="gap:8px;margin-top:12px"><button class="btn w ${o.d?'':'p'}" ${o.d?'style="background:var(--red);border-color:var(--red);color:#fff"':''} data-act="cfYes">${o.y}</button><button class="btn w" data-act="cfNo">${o.n||'取消'}</button></div>`);return true}
+ACT.cfYes=()=>{const p=cfPending;cfPending=null;closeSheet();if(p)ACT[p.act](p.b)};
+ACT.cfNo=()=>{cfPending=null;closeSheet()};
+
 const F={
   schedule:d=>{const ids=d.getAll('cid');if(!ids.length){toast('請至少勾選一位學員');return'keep'}const n=+d.get('rep')||1;
     for(let i=0;i<n;i++)S.sessions.push({id:uid(),date:addD(d.get('date'),i*7),time:d.get('time'),dur:60,venue:d.get('venue').trim(),venueFee:+d.get('fee')||0,log:[],attendees:ids.map(cid=>({clientId:cid,st:'booked',packageId:null,note:'',exercises:[]}))});
@@ -891,9 +919,9 @@ const F={
   libAdd:d=>{const n=d.get('n').trim();if(n&&!S.exLib.includes(n))S.exLib.push(n);save();render();fLib();setTimeout(()=>{const i=$('#panel input');i&&i.focus()},0);return'keep'}
 };
 document.addEventListener('click',e=>{
-  if(e.target.id==='sheet'){closeSheet();return}
+  if(e.target.id==='sheet'){cfPending=null;closeSheet();return}
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
-  const f=ACT[b.dataset.act];if(f){e.preventDefault();f(b)}
+  const act=b.dataset.act,f=ACT[act];if(!f)return;e.preventDefault();if(act!=='cfYes'&&askConfirm(act,b))return;f(b)
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,h=F[f.dataset.form];if(!h)return;
