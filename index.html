@@ -170,6 +170,7 @@ h2 small{font-size:13px;color:var(--mute);font-weight:400}
 .vup{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:10px;border:1px dashed var(--brand);color:var(--brandD);font-size:14px;cursor:pointer}
 .vup input{position:absolute;width:1px;height:1px;opacity:0}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chips.lib button{border-style:solid;border-color:var(--brand);color:var(--brandD);background:var(--soft)}
 .chips button{border:1px dashed var(--line);background:none;border-radius:999px;padding:6px 12px;min-height:36px;font-size:14px}
 .f{display:grid;gap:12px}
 .f label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
@@ -551,6 +552,18 @@ function exBlock(a,i,edit){
 const vsrc=v=>v.id?'/_blob/'+v.id:(v.url||'');
 const curAtt=()=>{const s=S.sessions.find(x=>x.id===R.sid);if(!s)return[];const a=S.role==='coach'?s.attendees[Math.min(R.ai,s.attendees.length-1)]:s.attendees.find(x=>x.clientId===S.asClient);return[s,a]};
 
+function libChips(a,q=''){
+  const have=a?a.exercises.map(e=>e.name):[];
+  const list=S.exLib.filter(x=>!have.includes(x)&&(!q||x.toLowerCase().includes(q.toLowerCase())));
+  if(!list.length)return q&&!have.includes(q.trim())?`<span class="sub">選單裡沒有「${esc(q)}」，按「加入」就會新增到選單</span>`:'';
+  return list.map(x=>`<button data-act="quickEx" data-n="${esc(x)}">＋ ${esc(x)}</button>`).join('');
+}
+function fLib(){
+  sheet(`${H('我的動作選單')}<p class="note" style="margin-top:-6px">選單只有你自己的動作。刪掉選單裡的動作，不會影響已經記錄的課表。</p>
+  <form class="row" data-form="libAdd" style="margin-bottom:10px"><input name="n" placeholder="新增動作名稱" style="flex:1 1 160px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px" autocomplete="off" required><button class="btn p">新增</button></form>
+  <div class="card list">${S.exLib.length?S.exLib.map((x,i)=>`<div><span>${esc(x)}</span><button class="x" data-act="libDel" data-i="${i}" aria-label="從選單移除 ${esc(x)}">×</button></div>`).join(''):'<div class="empty">還沒有動作，從上面新增第一個</div>'}</div>`);
+}
+
 /* ---------- 教練：上課 ---------- */
 function vSession(){
   const[s,a]=curAtt();if(!s){R.sid=null;return vToday()}
@@ -566,8 +579,10 @@ function vSession(){
   <p class="note">課表不一定要記，有約定要記錄再填。剩 ${cLeft(a.clientId)} 堂。</p>
   ${prev&&!a.exercises.length?`<button class="btn w" style="margin-bottom:10px" data-act="copyPrev" data-from="${prev.s.id}" data-c="${a.clientId}">帶入上次課表（${fmtD(prev.s.date)}）</button>`:''}
   ${a.exercises.map((_,i)=>exBlock(a,i,true)).join('')}
-  <div class="card" style="padding:12px 14px"><form data-form="addEx" class="row"><input name="n" list="exlib" placeholder="自己輸入動作名稱，例如：深蹲" style="flex:1 1 160px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px" autocomplete="off"><button class="btn p">加入動作</button></form>
-  </div>
+  <div class="card" style="padding:12px 14px"><div class="row" style="justify-content:space-between;margin-bottom:6px"><b>加入動作</b><button class="btn s" data-act="manageLib">管理我的動作選單</button></div>
+  <form data-form="addEx" class="row"><input id="exn" name="n" placeholder="搜尋選單，或輸入新動作名稱" style="flex:1 1 160px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px" autocomplete="off"><button class="btn p">加入</button></form>
+  <div class="chips lib" id="libchips">${libChips(a)}</div>
+  <p class="note" style="margin:0">${S.exLib.length?'點選單裡的動作就能加入；輸入新名稱按「加入」，會自動存進你的選單。':'你的動作選單還是空的。輸入動作名稱按「加入」，就會存進選單，下次點一下就能用。'}</p></div>
   <h2>給學員的筆記 <small>學員看得到</small></h2>
   <textarea id="snote" class="search" style="min-height:80px;padding:12px" placeholder="今天狀況、回家功課…">${esc(a.note)}</textarea>
   <div class="f" style="gap:8px;margin-top:6px">
@@ -621,6 +636,8 @@ function vSettings(){
   <form class="card f" style="padding:14px" data-form="slots">
   ${[1,2,3,4,5,6,0].map(d=>`<label>週${WK[d]}<input name="d${d}" value="${esc(st.slots[d]||'')}" placeholder="例：07:00-11:00, 17:00-22:00；留空代表休息"></label>`).join('')}
   <button class="btn p">儲存時段</button></form>
+  <h2>我的動作選單 <small>${S.exLib.length} 個動作</small></h2>
+  <div class="card" style="padding:14px"><p class="note" style="margin:0 0 10px">上課記錄課表時，從這裡點一下就能加入動作。</p><button class="btn w" data-act="manageLib">管理我的動作選單</button></div>
   <h2>資料備份</h2>
   <div class="card f" style="padding:14px">
   <p class="note" style="margin:0">登入 Claude 時資料會同步到你的帳號；否則只存在這個瀏覽器。</p>
@@ -807,6 +824,8 @@ const ACT={
   copyPrev:b=>{const p=S.sessions.find(x=>x.id===b.dataset.from).attendees.find(x=>x.clientId===b.dataset.c),[,a]=curAtt();
     a.exercises=p.exercises.map(e=>({name:e.name,videos:[],sets:JSON.parse(JSON.stringify(e.sets))}));save();render();toast('已帶入上次課表，直接改重量就好')},
   quickEx:b=>addEx(b.dataset.n),
+  manageLib:fLib,
+  libDel:b=>{S.exLib.splice(+b.dataset.i,1);save();render();fLib()},
   delEx:b=>{curAtt()[1].exercises.splice(+b.dataset.i,1);save();render()},
   addSet:b=>{const e=curAtt()[1].exercises[+b.dataset.i],l=e.sets[e.sets.length-1];e.sets.push(l?{...l}:{w:'',r:''});save();render()},
   delSet:b=>{curAtt()[1].exercises[+b.dataset.i].sets.splice(+b.dataset.j,1);save();render()},
@@ -853,7 +872,8 @@ const F={
   health:d=>{const c=cl(S.asClient);c.health=d.get('h').trim();feed(c.id,`${c.name} 更新了健康狀況`);toast('已更新，教練會看到')},
   msg:d=>{const t=d.get('t').trim();if(!t)return'keep';const coach=S.role==='coach',cid=coach?R.chat:S.asClient;
     S.messages.push({id:uid(),clientId:cid,from:coach?'coach':'client',text:t,t:Date.now()});S.reads[me()][cid]=Date.now()},
-  addEx:d=>{addEx(d.get('n'));return'keep'}
+  addEx:d=>{addEx(d.get('n'));return'keep'},
+  libAdd:d=>{const n=d.get('n').trim();if(n&&!S.exLib.includes(n))S.exLib.push(n);save();render();fLib();setTimeout(()=>{const i=$('#panel input');i&&i.focus()},0);return'keep'}
 };
 document.addEventListener('click',e=>{
   if(e.target.id==='sheet'){closeSheet();return}
@@ -868,6 +888,7 @@ document.addEventListener('submit',e=>{
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='q'){R.q=t.value;listClients();return}
+  if(t.id==='exn'){const[,a]=curAtt();$('#libchips').innerHTML=libChips(a,t.value);return}
   if(t.id==='snote'){const[,a]=curAtt();if(a){a.note=t.value;save()}return}
   if(t.dataset.f){const[,a]=curAtt();const v=t.value.trim();a.exercises[+t.dataset.e].sets[+t.dataset.s][t.dataset.f]=v===''?'':(isNaN(+v)?v:+v);save()}
 });
