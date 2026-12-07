@@ -28,7 +28,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--brand);outline-offset:2px}
-.app{max-width:560px;margin:0 auto;min-height:100vh;padding-bottom:96px;position:relative}
+.app{max-width:560px;margin:0 auto;min-height:100vh;padding-bottom:calc(150px + env(safe-area-inset-bottom));position:relative}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -80,7 +80,7 @@ h2 small{font-size:13px;color:var(--mute);font-weight:400}
 .alert span{flex:1;font-size:15px}
 .alert small{color:var(--mute);font-size:13px;white-space:nowrap}
 .empty{padding:26px 16px;text-align:center;color:var(--mute)}
-.fab{position:fixed;right:max(18px,calc(50% - 262px));bottom:86px;height:52px;padding:0 20px;border-radius:26px;border:0;background:var(--ink);color:var(--bg);font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.fab{position:fixed;right:max(18px,calc(50% - 262px));bottom:calc(92px + env(safe-area-inset-bottom));height:52px;padding:0 20px;border-radius:26px;border:0;background:var(--ink);color:var(--bg);font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .mcal{padding:14px 6px 6px;margin-bottom:4px}
 .mhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 8px 10px}
 .mhead h3{margin:0;font-size:30px;line-height:1;display:flex;align-items:baseline;gap:8px}
@@ -193,7 +193,7 @@ h2 small{font-size:13px;color:var(--mute);font-weight:400}
 .bub.them{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
 .bub.sys{align-self:center;background:var(--soft);color:var(--brandD);font-size:13px;border-radius:10px;max-width:90%;text-align:center}
 .bub small{display:block;font-size:11px;opacity:.7;margin-top:2px}
-.compose{position:sticky;bottom:70px;display:flex;gap:8px;background:var(--bg);padding:8px 0}
+.compose{position:sticky;bottom:calc(70px + env(safe-area-inset-bottom));display:flex;gap:8px;background:var(--bg);padding:8px 0}
 .compose textarea{flex:1;min-height:46px;max-height:120px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:11px 12px;font-size:16px;resize:none}
 .quiet{font-size:13px;background:var(--soft);color:var(--brandD);padding:8px 12px;border-radius:10px;margin-bottom:8px}
 </style>
@@ -210,7 +210,7 @@ h2 small{font-size:13px;color:var(--mute);font-weight:400}
 .panel{background:var(--card);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));animation:up .22s ease-out}
 .panel h4{font-size:20px;margin:0 0 14px;display:flex;justify-content:space-between;align-items:center}
 @keyframes up{from{transform:translateY(40px);opacity:.4}}
-.toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
 .toast.on{opacity:1}
 </style>
 <nav class="tabs" id="tabs"></nav>
