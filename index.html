@@ -283,13 +283,16 @@ function sample(){
   s.asClient=L;
   return s;
 }
+function blankSettings(){return{coach:'教練',venues:[],fee:0,plans:'',quiet:['22:00','08:00'],slots:{0:'',1:'',2:'',3:'',4:'',5:'',6:''}}}
+function blank(st){return{v:2,demo:false,noPreset:true,updated:0,role:'coach',asClient:null,settings:st||blankSettings(),clients:[],packages:[],sessions:[],requests:[],messages:[],feed:[],reads:{coach:{},client:{}},exLib:[]}}
 function migrate(s){
   if(!s||!Array.isArray(s.clients))return null;
-  if(s.v===2){if(!s.noPreset){if(s.demo)s.exLib=[];s.noPreset=true}return s}
+  if(s.demo&&!s.keepDemo)return blank();
+  if(s.v===2){if(!s.noPreset){s.noPreset=true}return s}
   s.sessions=(s.sessions||[]).map(x=>x.attendees?x:{id:x.id,date:x.date,time:x.time,dur:60,venue:x.venue||'',venueFee:+x.venueFee||0,log:[],
     attendees:[{clientId:x.clientId,st:x.status||'booked',packageId:x.packageId||null,note:x.note||'',exercises:(x.exercises||[]).map(e=>({...e,videos:e.videos||[]}))}]});
   (s.packages||[]).forEach(p=>{if(p.cancelHours==null)p.cancelHours=24});
-  const d=sample().settings;
+  const d=blankSettings();
   s.settings={...d,...s.settings};if(!s.settings.slots)s.settings.slots=d.slots;if(!s.settings.quiet)s.settings.quiet=d.quiet;
   s.requests=s.requests||[];s.messages=s.messages||[];s.feed=s.feed||[];s.reads=s.reads||{coach:{},client:{}};s.exLib=s.exLib||[];
   s.role='coach';s.asClient=s.clients[0]?.id||null;s.v=2;return s;
@@ -298,7 +301,7 @@ function migrate(s){
 /* ---------- 儲存 ---------- */
 let S,dbRef=null,writing=false,again=false,tmr=null,syncText='資料存在此裝置',assets=null;
 try{S=migrate(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){S=null}
-if(!S)S=sample();
+if(!S)S=blank();
 function localSave(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function save(){S.updated=Date.now();localSave();clearTimeout(tmr);tmr=setTimeout(flush,700)}
 async function flush(){
@@ -444,7 +447,15 @@ function vToday(){
   const list=S.sessions.filter(s=>s.date===d).sort((a,b)=>a.time<b.time?-1:1);
   const rq=S.requests.filter(r=>r.status==='pending').sort((a,b)=>a.created-b.created);
   const al=alerts(),fd=[...S.feed].sort((a,b)=>b.t-a.t).slice(0,5);
-  return `${installCard()}${rq.length?`<h2>待確認的預約 <small>${rq.length} 筆</small></h2><div class="card">${rq.map(r=>`<div class="req"><b>${esc(nm(r.clientId))}</b> 想預約 <b>${fmtD(r.date)} ${esc(r.time)}</b><div class="sub">剩 ${cLeft(r.clientId)} 堂・${fmtT(r.created)} 送出</div><div class="row" style="margin-top:8px"><button class="btn p s" data-act="reqOk" data-id="${r.id}">同意</button><button class="btn s" data-act="reqNo" data-id="${r.id}">婉拒</button></div></div>`).join('')}</div>`:''}
+  const st=S.settings,noSlots=![0,1,2,3,4,5,6].some(i=>(st.slots[i]||'').trim());
+  const welcome=!S.clients.length?`<div class="card" style="padding:16px;margin-bottom:12px"><b style="font-size:19px">歡迎使用教練手帳</b>
+    <p class="sub" style="margin:4px 0 12px">照這三步開始，之後每天打開就是你的課表。</p>
+    <div class="list" style="margin:0 -14px 12px">
+      <button data-act="tab" data-t="settings"><span>1. 在「設定」填你的稱呼、上課地點和可預約時段</span><span>${st.coach!=='教練'||st.venues.length?'✓':'›'}</span></button>
+      <button data-act="newClient"><span>2. 新增第一位學員和他買的堂數</span>›</button>
+      <div><span class="sub">3. 幫學員排課，上完課按「完成」自動扣堂</span></div></div>
+    <button class="btn p w" data-act="newClient">＋ 新增第一位學員</button></div>`:noSlots?`<div class="card" style="padding:12px 14px;margin-bottom:12px;border-color:var(--brand)"><span>還沒設定可預約時段，學員無法自己改期或申請預約。</span><div style="margin-top:8px"><button class="btn s" data-act="tab" data-t="settings">去設定時段</button></div></div>`:'';
+  return `${installCard()}${welcome}${rq.length?`<h2>待確認的預約 <small>${rq.length} 筆</small></h2><div class="card">${rq.map(r=>`<div class="req"><b>${esc(nm(r.clientId))}</b> 想預約 <b>${fmtD(r.date)} ${esc(r.time)}</b><div class="sub">剩 ${cLeft(r.clientId)} 堂・${fmtT(r.created)} 送出</div><div class="row" style="margin-top:8px"><button class="btn p s" data-act="reqOk" data-id="${r.id}">同意</button><button class="btn s" data-act="reqNo" data-id="${r.id}">婉拒</button></div></div>`).join('')}</div>`:''}
   <div class="seg calseg" style="margin-top:${rq.length?14:0}px"><button data-act="cal" data-v="day" class="${R.cal!=='month'?'on':''}">日</button><button data-act="cal" data-v="month" class="${R.cal==='month'?'on':''}">月</button></div>
   ${R.cal==='month'?monthGrid():`<div class="strip">${strip}</div>`}
   <h2>${d===T?'今天':fmtD(d)}的課 <small>${list.filter(s=>sState(s)!=='cancel').length} 堂</small></h2>
@@ -646,7 +657,7 @@ function vSettings(){
   <button class="btn" data-act="import">匯入貼上的資料</button></div>
   <h2>重設</h2>
   <div class="card f" style="padding:14px">
-  <button class="btn" data-act="reset" data-k="sample">重新載入示範資料</button>
+  <button class="btn" data-act="reset" data-k="sample">載入示範資料（看範例用，會蓋掉現有資料）</button>
   <button class="btn d" data-act="reset" data-k="empty">清空所有資料，從零開始</button></div>`;
 }
 
@@ -770,7 +781,7 @@ async function upVideo(inp){
 }
 const ACT={
   tab:b=>{hist=[];Object.assign(R,{tab:b.dataset.t,cid:null,sid:null,chat:null});render();scrollTo(0,0)},
-  role:()=>{S.role=S.role==='coach'?'client':'coach';if(S.role==='client'&&!S.asClient)S.asClient=S.clients[0]?.id;hist=[];Object.assign(R,{tab:S.role==='coach'?'today':'home',cid:null,sid:null,chat:null});localSave();render();scrollTo(0,0)},
+  role:()=>{if(S.role==='coach'&&!S.clients.length){toast('先新增學員，才能預覽學員看到的畫面');return}S.role=S.role==='coach'?'client':'coach';if(S.role==='client'&&!S.asClient)S.asClient=S.clients[0]?.id;hist=[];Object.assign(R,{tab:S.role==='coach'?'today':'home',cid:null,sid:null,chat:null});localSave();render();scrollTo(0,0)},
   day:b=>{R.day=b.dataset.d;render()},
   install:async()=>{if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;render()},
   noInstall:()=>{try{localStorage.setItem(KEY+'.noInstall','1')}catch(e){}render()},
@@ -799,7 +810,7 @@ const ACT={
     if(!d){toast('這不是教練手帳的備份');return}
     if(!arm(b,'再按一次：會覆蓋現在的資料'))return;S=d;S.demo=false;save();render();toast('匯入完成')},
   reset:b=>{if(!arm(b,'再按一次確認'))return;
-    if(b.dataset.k==='sample'){S=sample();S.updated=Date.now()}else{const st=S.settings;S={v:2,demo:false,role:'coach',asClient:null,settings:st,clients:[],packages:[],sessions:[],requests:[],messages:[],feed:[],reads:{coach:{},client:{}},exLib:[]}}
+    if(b.dataset.k==='sample'){S=sample();S.keepDemo=true;S.updated=Date.now()}else{S=blank(S.demo?null:S.settings);S.updated=Date.now()}
     save();hist=[];Object.assign(R,{cid:null,sid:null,chat:null});render();toast('完成')},
   delClient:b=>{if(!arm(b,'再按一次刪除（連同紀錄）'))return;const id=R.cid;
     S.clients=S.clients.filter(c=>c.id!==id);S.packages=S.packages.filter(p=>p.clientId!==id);S.messages=S.messages.filter(m=>m.clientId!==id);S.requests=S.requests.filter(r=>r.clientId!==id);
