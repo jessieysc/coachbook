@@ -478,16 +478,17 @@ async function enterApp(){
   render();
 }
 let authMsgText='';
-function authMsg(t){authMsgText=t;const e=$('#authmsg');if(e)e.textContent=t}
+function authMsg(t){authMsgText=t;const e=$('#authmsg');if(e){e.textContent=t;e.hidden=!t}if(t&&!/中…$/.test(t))toast(t)}
 function authErr(m){return /Invalid login/i.test(m)?'Email 或密碼不正確。如果還沒有帳號，請按「註冊新帳號」':/already registered/i.test(m)?'這個 Email 已經註冊過了，請直接登入':/at least 6/i.test(m)?'密碼至少要 6 個字元':/rate limit/i.test(m)?'嘗試太多次，請稍後再試':m}
 function vAuth(){
   const inv=new URLSearchParams(location.search).get('invite');
   return `${installCard()}<div class="card" style="padding:18px"><b style="font-size:21px">${inv?'教練邀請你加入教練手帳':'登入教練手帳'}</b>
   <p class="sub" style="margin:4px 0 14px">教練和學員都用 Email 和密碼登入。第一次使用請輸入 Email、設定密碼後按「註冊新帳號」。</p>
-  <form class="f" data-form="auth"><label>Email<input name="email" type="email" autocomplete="email" inputmode="email" required></label>
+  <p id="authmsg" class="card" style="padding:10px 12px;margin:0 0 12px;border-color:var(--brand);color:var(--brandD);font-size:15px" ${authMsgText?'':'hidden'}>${esc(authMsgText)}</p>
+  <form class="f" data-form="auth" novalidate><label>Email<input name="email" type="email" autocomplete="email" inputmode="email" required></label>
   <label>密碼（至少 6 個字元）<input name="pw" type="password" autocomplete="current-password" minlength="6" required></label>
   <button class="btn p" name="mode" value="in">登入</button><button class="btn" name="mode" value="up">註冊新帳號</button>
-  <p id="authmsg" class="note" style="color:var(--brandD);margin:0;font-size:15px">${esc(authMsgText)}</p></form></div>`;
+  <p class="note" style="margin:0">版本 2026-12-08b</p></form></div>`;
 }
 function vOnboard(){
   const code=new URLSearchParams(location.search).get('invite')||'';
@@ -1059,7 +1060,9 @@ ACT.cfYes=()=>{const p=cfPending;cfPending=null;closeSheet();if(p)ACT[p.act](p.b
 ACT.cfNo=()=>{cfPending=null;closeSheet()};
 
 const F={
-  auth:(d,sub)=>{const email=d.get('email').trim(),pw=d.get('pw'),up=sub?.value==='up';
+  auth:(d,sub)=>{const email=(d.get('email')||'').trim(),pw=d.get('pw')||'',up=sub?.value==='up';
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){authMsg('請輸入正確的 Email，例如 coach@gmail.com');return'keep'}
+    if(pw.length<6){authMsg('密碼至少要 6 個字元');return'keep'}
     const bs=document.querySelectorAll('form[data-form=auth] button');bs.forEach(b=>b.disabled=true);authMsg(up?'註冊中…':'登入中…');
     (async()=>{let r;
       try{r=up?await sb.auth.signUp({email,password:pw}):await sb.auth.signInWithPassword({email,password:pw})}
