@@ -2,7 +2,14 @@
 <html lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ea580c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="教練手帳">
 <title>教練手帳 驗證版</title>
 <meta name="claude:search" content="給自由健身教練和學員共用的手機版 App 驗證版，橘色系介面。教練可以排一對一或小班課、記錄動作組數並上傳動作影片、完成後自動扣堂、確認學員的預約申請、和學員傳訊息、查看月收入。可切換到學員視角，查看剩餘堂數、在期限內取消或改期、申請預約新課、看訓練紀錄與影片。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -28,7 +35,11 @@ button{cursor:pointer}
 <body>
 <div class="app">
 <style>
-.top{background:var(--brand);color:#fff;padding:18px 18px 18px;border-radius:0 0 22px 22px}
+.top{background:var(--brand);color:#fff;padding:calc(18px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 18px max(18px,env(safe-area-inset-left));border-radius:0 0 22px 22px}
+.install{padding:14px;margin-bottom:12px;display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center;border-color:var(--brand)}
+.install img{width:48px;height:48px;border-radius:12px}
+.install b{display:block}
+.install p{margin:2px 0 8px;font-size:14px;color:var(--mute)}
 .top h1{font-size:15px;font-weight:500;margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .top .sync{font-size:13px;opacity:.9}
 .role{border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.14);color:#fff;border-radius:999px;padding:4px 12px;font-size:13px;min-height:32px}
@@ -412,6 +423,19 @@ function renderTop(){
   }
 }
 
+/* ---------- 安裝到主畫面 ---------- */
+let installEvt=null;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const canPWA=location.protocol==='https:'&&!/claude\.ai$|claudeusercontent|claude\.site/.test(location.hostname);
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;render()});
+function installCard(){
+  let off=false;try{off=localStorage.getItem(KEY+'.noInstall')==='1'}catch(e){}
+  if(!canPWA||standalone()||off)return'';
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  const how=installEvt?'裝好後桌面會有圖示，點開就是全螢幕 App。':ios?'用 Safari 打開，點下方的「分享」按鈕，選「加入主畫面」。':'點瀏覽器右上角選單，選「加到主畫面」或「安裝應用程式」。';
+  return `<div class="card install"><img src="icon-192.png" alt=""><div><b>把教練手帳放到手機桌面</b><p>${how}</p><div class="row">${installEvt?'<button class="btn p s" data-act="install">安裝 App</button>':''}<button class="btn s" data-act="noInstall">不用了</button></div></div></div>`;
+}
+
 /* ---------- 教練：今日 ---------- */
 function vToday(){
   const T=today(),d=R.day;
@@ -420,7 +444,7 @@ function vToday(){
   const list=S.sessions.filter(s=>s.date===d).sort((a,b)=>a.time<b.time?-1:1);
   const rq=S.requests.filter(r=>r.status==='pending').sort((a,b)=>a.created-b.created);
   const al=alerts(),fd=[...S.feed].sort((a,b)=>b.t-a.t).slice(0,5);
-  return `${rq.length?`<h2>待確認的預約 <small>${rq.length} 筆</small></h2><div class="card">${rq.map(r=>`<div class="req"><b>${esc(nm(r.clientId))}</b> 想預約 <b>${fmtD(r.date)} ${esc(r.time)}</b><div class="sub">剩 ${cLeft(r.clientId)} 堂・${fmtT(r.created)} 送出</div><div class="row" style="margin-top:8px"><button class="btn p s" data-act="reqOk" data-id="${r.id}">同意</button><button class="btn s" data-act="reqNo" data-id="${r.id}">婉拒</button></div></div>`).join('')}</div>`:''}
+  return `${installCard()}${rq.length?`<h2>待確認的預約 <small>${rq.length} 筆</small></h2><div class="card">${rq.map(r=>`<div class="req"><b>${esc(nm(r.clientId))}</b> 想預約 <b>${fmtD(r.date)} ${esc(r.time)}</b><div class="sub">剩 ${cLeft(r.clientId)} 堂・${fmtT(r.created)} 送出</div><div class="row" style="margin-top:8px"><button class="btn p s" data-act="reqOk" data-id="${r.id}">同意</button><button class="btn s" data-act="reqNo" data-id="${r.id}">婉拒</button></div></div>`).join('')}</div>`:''}
   <div class="seg calseg" style="margin-top:${rq.length?14:0}px"><button data-act="cal" data-v="day" class="${R.cal!=='month'?'on':''}">日</button><button data-act="cal" data-v="month" class="${R.cal==='month'?'on':''}">月</button></div>
   ${R.cal==='month'?monthGrid():`<div class="strip">${strip}</div>`}
   <h2>${d===T?'今天':fmtD(d)}的課 <small>${list.filter(s=>sState(s)!=='cancel').length} 堂</small></h2>
@@ -621,7 +645,7 @@ function vHome(){
     <div class="sub">${esc(s.venue||'')}</div>
     <div class="sub" style="color:${free?'var(--mute)':'var(--red)'}">${free?`${fmtT(+dl)} 前取消不扣堂`:'已超過取消期限，取消會扣 1 堂'}</div>
     <div class="row" style="margin-top:8px">${free?`<button class="btn s" data-act="stuRe" data-id="${s.id}">改期</button>`:''}<button class="btn s ${free?'':'d'}" data-act="stuCancel" data-id="${s.id}">${free?'取消':'取消（扣 1 堂）'}</button></div></div>`};
-  return `${n?`<div class="next" style="margin-bottom:12px"><span style="font-size:14px;opacity:.8">下一堂課</span><div class="t num">${fmtD(n.s.date).replace(/（.）/,'')} ${esc(n.s.time)}</div><p>${esc(n.s.venue||'')}・${esc(S.settings.coach)}</p></div>`:''}
+  return `${installCard()}${n?`<div class="next" style="margin-bottom:12px"><span style="font-size:14px;opacity:.8">下一堂課</span><div class="t num">${fmtD(n.s.date).replace(/（.）/,'')} ${esc(n.s.time)}</div><p>${esc(n.s.venue||'')}・${esc(S.settings.coach)}</p></div>`:''}
   <button class="btn p w" data-act="stuNew" ${l>0?'':'disabled'}>${l>0?'申請預約新課':'堂數已用完，請聯絡教練續課'}</button>
   <p class="note">從教練開放的時段挑時間，教練確認後才算預約成功。</p>
   ${rq.length?`<h2>我的預約申請</h2><div class="card list">${rq.map(r=>`<div><span>${fmtD(r.date)} ${esc(r.time)}</span><span class="chip ${r.status==='ok'?'done':r.status==='no'?'mute':''}">${r.status==='ok'?'教練已確認':r.status==='no'?'教練婉拒':'等待教練確認'}</span></div>`).join('')}</div>`:''}
@@ -734,6 +758,8 @@ const ACT={
   tab:b=>{hist=[];Object.assign(R,{tab:b.dataset.t,cid:null,sid:null,chat:null});render();scrollTo(0,0)},
   role:()=>{S.role=S.role==='coach'?'client':'coach';if(S.role==='client'&&!S.asClient)S.asClient=S.clients[0]?.id;hist=[];Object.assign(R,{tab:S.role==='coach'?'today':'home',cid:null,sid:null,chat:null});localSave();render();scrollTo(0,0)},
   day:b=>{R.day=b.dataset.d;render()},
+  install:async()=>{if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;render()},
+  noInstall:()=>{try{localStorage.setItem(KEY+'.noInstall','1')}catch(e){}render()},
   cal:b=>{R.cal=b.dataset.v;R.cm=R.day.slice(0,7);try{localStorage.setItem(KEY+'.cal',R.cal)}catch(e){}render()},
   mday:b=>{R.day=b.dataset.d;render()},
   cm:b=>shiftMonth(+b.dataset.d),
@@ -852,6 +878,7 @@ document.addEventListener('keydown',e=>{
 
 if(S.role==='client')R.tab='home';
 render();
+if(canPWA&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ---------- 雲端同步與影片上傳（登入 Claude 時） ---------- */
 (async()=>{
