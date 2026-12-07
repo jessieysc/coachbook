@@ -142,6 +142,7 @@ create or replace function public.claim_invite(p_code text) returns text
 language plpgsql security definer set search_path = public as $$
 declare cid text;
 begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
   update public.clients set user_id = auth.uid(), invite_code = null
    where upper(invite_code) = upper(trim(p_code)) and user_id is null
    returning id into cid;
@@ -227,6 +228,10 @@ begin
    where id = p_client;
 end $$;
 
+revoke execute on function public.claim_invite(text), public.coach_public(text),
+  public.student_save_session(text, jsonb, text[]), public.student_add_request(text, text, jsonb),
+  public.student_add_feed(text, text, jsonb), public.student_set_client(text, text, jsonb),
+  public.my_client_ids(), public.my_coach_scope() from public, anon;
 grant execute on function public.claim_invite(text), public.coach_public(text),
   public.student_save_session(text, jsonb, text[]), public.student_add_request(text, text, jsonb),
   public.student_add_feed(text, text, jsonb), public.student_set_client(text, text, jsonb),

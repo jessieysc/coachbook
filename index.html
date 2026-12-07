@@ -1118,7 +1118,7 @@ const WANT=SB_URL.startsWith('https://')&&canPWA;
 CLOUD=WANT&&!!window.supabase;
 if(WANT&&!CLOUD){$('#tabs').innerHTML='';$('#top').innerHTML='<h1><span>教練手帳</span></h1>';$('#view').innerHTML='<div class="card empty">連不上網路，請確認網路後把 App 關掉重新打開。</div>'}
 else if(CLOUD){
-  S=blank();sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  syncText='';S=blank();sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
   render();
   sb.auth.getSession().then(({data})=>{ME=data.session?.user||null;if(ME)enterApp();else{AUTH='out';render()}});
   sb.auth.onAuthStateChange((ev,ses)=>{
