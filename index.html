@@ -219,12 +219,12 @@ h2 small{font-size:13px;color:var(--mute);font-weight:400}
 <datalist id="venues"></datalist><datalist id="exlib"></datalist>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 {
 const KEY='coachbook.v1';
 /* 雲端設定：Supabase 專案網址與公開金鑰（anon key 可以公開，權限由資料庫規則把關） */
-const SB_URL='__SB_URL__',SB_KEY='__SB_KEY__';
+const SB_URL='https://daxcwkgpkqkjypqkzlwu.supabase.co',SB_KEY='sb_publishable_d5-CNfjgE0Kt_N498V5atQ_BSSIaRRe';
 const $=s=>document.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -956,7 +956,12 @@ ${link}
     <button class="btn p w" data-act="copy">複製邀請訊息</button>`)},
   logout:async()=>{try{await sb.auth.signOut()}catch(e){}},
   beCoach:async b=>{b.disabled=true;const{error}=await sb.from('coaches').insert({id:ME.id,settings:blankSettings(),exlib:[]});
-    if(error&&!/duplicate/i.test(error.message)){toast('建立失敗：'+error.message);b.disabled=false;return}await enterApp()},
+    if(error&&!/duplicate/i.test(error.message)){toast('建立失敗：'+error.message);b.disabled=false;return}
+    let old=null;try{old=migrate(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){}
+    await enterApp();
+    if(old&&!old.demo&&old.clients.length&&AUTH==='ready'&&S.role==='coach'&&!S.clients.length){
+      Object.assign(S,{settings:{...S.settings,...old.settings},exLib:old.exLib||[],clients:old.clients,packages:old.packages,sessions:old.sessions,requests:old.requests||[],messages:old.messages||[],feed:old.feed||[]});
+      save();render();toast(`已把這支手機上的 ${old.clients.length} 位學員搬到雲端`)}},
   ym:b=>{const[y,m]=R.ym.split('-').map(Number),d=new Date(y,m-1+ +b.dataset.d,1);R.ym=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;render()},
   copy:async()=>{const t=$('#mt')||$('#exp');try{await navigator.clipboard.writeText(t.value);toast('已複製')}catch(e){t.select();toast('請長按文字手動複製')}},
   export:()=>sheet(`${H('備份資料')}<textarea id="exp" class="search" style="min-height:200px;padding:12px;font-size:13px" readonly>${esc(JSON.stringify(S))}</textarea><button class="btn p w" data-act="copy">複製</button>`),
