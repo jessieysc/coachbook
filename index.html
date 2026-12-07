@@ -270,7 +270,6 @@ function sample(){
     }
     fut.forEach(([o,t])=>s.sessions.push({id:uid(),date:addD(T,o),time:t,dur:60,venue,venueFee:fee,log:[],attendees:[{clientId:c.id,st:'booked',packageId:null,note:'',exercises:[]}]}));
     wts.forEach((w,i)=>c.metrics.push({date:addD(T,-(wts.length-1-i)*10-2),weight:w,fat:+(31-i*0.6).toFixed(1),muscle:+(22.5+i*0.15).toFixed(1)}));
-    P[pk].forEach(([nm])=>s.exLib.includes(nm)||s.exLib.push(nm));
   });
   const A=ids['王美玲'],B=ids['黃淑芬'];
   s.sessions.push({id:uid(),date:addD(T,0),time:'12:00',dur:60,venue:'大安森林公園',venueFee:0,log:[],attendees:[A,B].map(cid=>({clientId:cid,st:'booked',packageId:null,note:'',exercises:[]}))});
@@ -285,7 +284,7 @@ function sample(){
 }
 function migrate(s){
   if(!s||!Array.isArray(s.clients))return null;
-  if(s.v===2)return s;
+  if(s.v===2){if(!s.noPreset){if(s.demo)s.exLib=[];s.noPreset=true}return s}
   s.sessions=(s.sessions||[]).map(x=>x.attendees?x:{id:x.id,date:x.date,time:x.time,dur:60,venue:x.venue||'',venueFee:+x.venueFee||0,log:[],
     attendees:[{clientId:x.clientId,st:x.status||'booked',packageId:x.packageId||null,note:x.note||'',exercises:(x.exercises||[]).map(e=>({...e,videos:e.videos||[]}))}]});
   (s.packages||[]).forEach(p=>{if(p.cancelHours==null)p.cancelHours=24});
@@ -557,8 +556,6 @@ function vSession(){
   const[s,a]=curAtt();if(!s){R.sid=null;return vToday()}
   const n=s.attendees.length;
   const prev=cAtts(a.clientId).filter(({s:x,a:y})=>x.id!==s.id&&y.exercises.length&&key(x)<key(s)).sort((p,q)=>key(p.s)<key(q.s)?1:-1)[0];
-  const have=a.exercises.map(e=>e.name);
-  const sug=[...new Set(cAtts(a.clientId).flatMap(({a:y})=>y.exercises.map(e=>e.name)))].filter(x=>!have.includes(x)).slice(0,8);
   const booked=s.attendees.filter(x=>x.st==='booked').length;
   return `<button class="back" data-act="back">‹ 返回</button>
   <div class="head2"><div><h3>${esc(sNames(s))}</h3><p>${fmtD(s.date)} ${esc(s.time)}・${esc(s.venue||'未填地點')}${+s.venueFee?'・場地費 '+money(s.venueFee):''}</p></div>${n>1?`<span class="chip grp">${grpLabel(n)}</span>`:''}</div>
@@ -569,8 +566,8 @@ function vSession(){
   <p class="note">課表不一定要記，有約定要記錄再填。剩 ${cLeft(a.clientId)} 堂。</p>
   ${prev&&!a.exercises.length?`<button class="btn w" style="margin-bottom:10px" data-act="copyPrev" data-from="${prev.s.id}" data-c="${a.clientId}">帶入上次課表（${fmtD(prev.s.date)}）</button>`:''}
   ${a.exercises.map((_,i)=>exBlock(a,i,true)).join('')}
-  <div class="card" style="padding:12px 14px"><form data-form="addEx" class="row"><input name="n" list="exlib" placeholder="輸入動作名稱" style="flex:1 1 160px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px" autocomplete="off"><button class="btn p">加入動作</button></form>
-  ${sug.length?`<div class="chips">${sug.map(x=>`<button data-act="quickEx" data-n="${esc(x)}">＋ ${esc(x)}</button>`).join('')}</div>`:''}</div>
+  <div class="card" style="padding:12px 14px"><form data-form="addEx" class="row"><input name="n" list="exlib" placeholder="自己輸入動作名稱，例如：深蹲" style="flex:1 1 160px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px" autocomplete="off"><button class="btn p">加入動作</button></form>
+  </div>
   <h2>給學員的筆記 <small>學員看得到</small></h2>
   <textarea id="snote" class="search" style="min-height:80px;padding:12px" placeholder="今天狀況、回家功課…">${esc(a.note)}</textarea>
   <div class="f" style="gap:8px;margin-top:6px">
