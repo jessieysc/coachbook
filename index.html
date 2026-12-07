@@ -788,7 +788,15 @@ const ACT={
     S.clients=S.clients.filter(c=>c.id!==id);S.packages=S.packages.filter(p=>p.clientId!==id);S.messages=S.messages.filter(m=>m.clientId!==id);S.requests=S.requests.filter(r=>r.clientId!==id);
     S.sessions.forEach(s=>s.attendees=s.attendees.filter(a=>a.clientId!==id));S.sessions=S.sessions.filter(s=>s.attendees.length);
     save();hist=[];R.cid=null;R.tab='clients';render()},
-  delSess:b=>{if(!arm(b,'再按一次刪除整堂課'))return;S.sessions=S.sessions.filter(s=>s.id!==R.sid);save();back()},
+  delSess:()=>{const[s]=curAtt();if(!s)return;
+    const charged=s.attendees.filter(a=>CH.includes(a.st)).length,hasLog=s.attendees.some(a=>a.exercises.length);
+    sheet(`<h4>確定要刪除這堂課嗎？</h4>
+    <div class="card" style="padding:12px 14px;margin-bottom:12px"><b>${fmtD(s.date)} ${esc(s.time)}</b><br><span class="sub">${esc(sNames(s))}・${esc(s.venue||'未填地點')}</span></div>
+    <p style="margin:0 0 6px">刪除後無法復原${hasLog?'，這堂課的課表、筆記和影片也會一起刪掉':''}。</p>
+    ${charged?`<p style="margin:0 0 6px;color:var(--red)">這堂課已經扣了 ${charged} 堂，刪除後扣掉的堂數會退回給學員。</p>`:''}
+    <p class="note" style="margin:0 0 14px">如果只是學員沒來或要取消，建議用「取消」或「學員未到」，紀錄會保留。</p>
+    <div class="f" style="gap:8px"><button class="btn w" style="background:var(--red);border-color:var(--red);color:#fff" data-act="delSessYes">確定刪除</button><button class="btn w" data-act="close">不要刪除</button></div>`)},
+  delSessYes:()=>{const[s]=curAtt();if(s){S.sessions=S.sessions.filter(x=>x.id!==s.id);save()}closeSheet();back();toast('已刪除這堂課')},
   status:b=>{const[s,a]=curAtt(),v=b.dataset.v;a.note=$('#snote')?.value??a.note;const was=a.st;setSt(s,a,v);
     slog(s,`${nm(a.clientId)}：${AST[was][0]} → ${AST[v][0]}`);
     if(v==='cancel')sysMsg(a.clientId,`教練取消了 ${fmtD(s.date)} ${s.time} 的課，未扣堂`);
