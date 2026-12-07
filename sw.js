@@ -1,5 +1,5 @@
 // 教練手帳：離線快取。頁面優先抓最新版，沒網路時用快取。
-const CACHE = 'coachbook-v2';
+const CACHE = 'coachbook-v3';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -26,7 +26,7 @@ self.addEventListener('fetch', e => {
         return res;
       }).catch(() => caches.match(req).then(r => r || caches.match('./index.html')))
     );
-  } else if (url.hostname.endsWith('fonts.googleapis.com') || url.hostname.endsWith('fonts.gstatic.com')) {
+  } else if (url.hostname.endsWith('fonts.googleapis.com') || url.hostname.endsWith('fonts.gstatic.com') || url.hostname === 'cdn.jsdelivr.net') {
     // 字型：有快取就用快取
     e.respondWith(
       caches.match(req).then(r => r || fetch(req).then(res => {

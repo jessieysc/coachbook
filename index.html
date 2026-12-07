@@ -219,9 +219,12 @@ h2 small{font-size:13px;color:var(--mute);font-weight:400}
 <datalist id="venues"></datalist><datalist id="exlib"></datalist>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
 const KEY='coachbook.v1';
+/* 雲端設定：Supabase 專案網址與公開金鑰（anon key 可以公開，權限由資料庫規則把關） */
+const SB_URL='__SB_URL__',SB_KEY='__SB_KEY__';
 const $=s=>document.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -299,10 +302,11 @@ function migrate(s){
 
 /* ---------- 儲存 ---------- */
 let S,dbRef=null,writing=false,again=false,tmr=null,syncText='資料存在此裝置',assets=null;
+let CLOUD=false,sb=null,ME=null,AUTH='loading',COACH=null,signed={},LKEY=KEY;
 try{S=migrate(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){S=null}
 if(!S)S=blank();
-function localSave(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-function save(){S.updated=Date.now();localSave();clearTimeout(tmr);tmr=setTimeout(flush,700)}
+function localSave(){try{localStorage.setItem(LKEY,JSON.stringify(S))}catch(e){}}
+function save(){S.updated=Date.now();localSave();clearTimeout(tmr);tmr=setTimeout(CLOUD?cloudPush:flush,CLOUD?400:700)}
 async function flush(){
   if(!dbRef)return;
   if(writing){again=true;return}
@@ -356,6 +360,7 @@ function freeSlots(days=14){
   const out=[],now=new Date(),busy=new Set();
   S.sessions.forEach(s=>{if(sState(s)!=='cancel')busy.add(key(s))});
   S.requests.forEach(r=>{if(r.status==='pending')busy.add(r.date+' '+r.time)});
+  (S.busy||[]).forEach(x=>busy.add(x));
   for(let i=0;i<days;i++){
     const d=addD(today(),i),txt=S.settings.slots[pd(d).getDay()]||'',ts=[];
     txt.split(/[,，、]/).forEach(r=>{const m=r.trim().match(/^(\d{1,2}):(\d{2})\s*[-~–]\s*(\d{1,2}):(\d{2})$/);if(!m)return;
@@ -369,8 +374,135 @@ const me=()=>S.role==='coach'?'coach':'client';
 const unread=(cid,who)=>S.messages.filter(m=>m.clientId===cid&&m.from!==who&&m.from!=='sys'&&m.t>(S.reads[who][cid]||0)).length;
 function inQuiet(){const[a,b]=S.settings.quiet||['22:00','08:00'],n=new Date(),hm=pad(n.getHours())+':'+pad(n.getMinutes());return a>b?(hm>=a||hm<b):(hm>=a&&hm<b)}
 function sysMsg(cid,text){S.messages.push({id:uid(),clientId:cid,from:'sys',text,t:Date.now()})}
-function feed(cid,text){S.feed.push({t:Date.now(),clientId:cid,text})}
+function feed(cid,text){S.feed.push({id:uid(),t:Date.now(),clientId:cid,text})}
 function slog(s,text){s.log=s.log||[];s.log.push({t:Date.now(),who:S.role==='coach'?S.settings.coach:nm(S.asClient),text})}
+
+/* ---------- 雲端（Supabase） ---------- */
+const TBL=['coaches','clients','client_private','packages','sessions','requests','messages','feed'];
+let snap={},pushing=false,pushAgain=false,reloadTmr=null,chan=null;
+const genCode=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';const r=crypto.getRandomValues(new Uint8Array(6));r.forEach(x=>s+=a[x%a.length]);return s};
+const byId=(arr,f)=>{const o={};arr.forEach(x=>{const r=f(x);if(r)o[r.id??r.client_id]=r});return o};
+function rowsOf(){
+  const o={};
+  if(S.role==='coach'){const u=ME.id;
+    o.coaches={[u]:{id:u,settings:S.settings,exlib:S.exLib}};
+    o.clients=byId(S.clients,c=>{if(!c.linked&&!c.inviteCode)c.inviteCode=genCode();const{id,note,inviteCode,linked,...data}=c;return{id,coach_id:u,invite_code:linked?null:inviteCode,data}});
+    o.client_private=byId(S.clients,c=>({client_id:c.id,coach_id:u,note:c.note||''}));
+    o.packages=byId(S.packages,p=>({id:p.id,coach_id:u,client_id:p.clientId,data:p}));
+    o.sessions=byId(S.sessions,s=>({id:s.id,coach_id:u,client_ids:s.attendees.map(a=>a.clientId),date:s.date,time:s.time,data:s}));
+    o.requests=byId(S.requests,r=>({id:r.id,coach_id:u,client_id:r.clientId,data:r}));
+    o.messages=byId(S.messages,m=>({id:m.id,coach_id:u,client_id:m.clientId,data:m}));
+    o.feed=byId(S.feed,f=>{f.id=f.id||uid();return{id:f.id,coach_id:u,client_id:f.clientId||null,data:f}});
+  }else if(S.role==='client'){const c=cl(S.asClient);if(!c)return o;
+    o.clients={[c.id]:{id:c.id,health:c.health||'',metrics:c.metrics||[]}};
+    o.sessions=byId(S.sessions,s=>({id:s.id,data:s}));
+    o.requests=byId(S.requests.filter(r=>r.clientId===c.id),r=>({id:r.id,data:r}));
+    o.messages=byId(S.messages.filter(m=>m.from==='client'),m=>({id:m.id,coach_id:COACH,client_id:c.id,data:m}));
+    o.feed=byId(S.feed,f=>{f.id=f.id||uid();return{id:f.id,data:f}});
+  }
+  return o;
+}
+function takeSnap(){const o=rowsOf();snap={};for(const t in o){snap[t]={};for(const id in o[t])snap[t][id]=JSON.stringify(o[t][id])}}
+async function writeRows(t,rows){
+  const ck=r=>{if(r.error)throw r.error};
+  if(S.role==='coach'){
+    if(t==='messages'||t==='feed'||t==='requests'||t==='sessions'||t==='packages'||t==='clients'||t==='client_private'||t==='coaches')
+      ck(await sb.from(t).upsert(rows));
+    return;
+  }
+  const cid=S.asClient;
+  for(const r of rows){
+    if(t==='clients')ck(await sb.rpc('student_set_client',{p_client:cid,p_health:r.health,p_metrics:r.metrics}));
+    else if(t==='sessions')ck(await sb.rpc('student_save_session',{p_id:r.id,p_data:r.data,p_client_ids:[]}));
+    else if(t==='requests')ck(await sb.rpc('student_add_request',{p_id:r.id,p_client:cid,p_data:r.data}));
+    else if(t==='feed')ck(await sb.rpc('student_add_feed',{p_id:r.id,p_client:cid,p_data:r.data}));
+    else if(t==='messages'){const x=await sb.from('messages').insert(r);if(x.error&&x.error.code!=='23505')throw x.error}
+  }
+}
+async function cloudPush(){
+  if(!CLOUD||AUTH!=='ready')return;
+  if(pushing){pushAgain=true;return}
+  pushing=true;
+  try{
+    const cur=rowsOf();
+    for(const t of TBL){const rows=cur[t];if(!rows)continue;const old=snap[t]||(snap[t]={});
+      const up=Object.keys(rows).filter(id=>old[id]!==JSON.stringify(rows[id]));
+      if(up.length){setSync('同步中…');await writeRows(t,up.map(id=>rows[id]));up.forEach(id=>old[id]=JSON.stringify(rows[id]))}
+      if(S.role==='coach'){const del=Object.keys(old).filter(id=>!(id in rows));
+        if(del.length){const r=await sb.from(t).delete().in(t==='client_private'?'client_id':'id',del);if(r.error)throw r.error;del.forEach(id=>delete old[id])}}
+    }
+    setSync('已同步');
+  }catch(e){console.warn(e);setSync('同步失敗，5 秒後重試');setTimeout(cloudPush,5000)}
+  pushing=false;if(pushAgain){pushAgain=false;cloudPush()}
+}
+async function cloudLoad(){
+  const u=ME.id,q=(t,k,v)=>sb.from(t).select('*').eq(k,v);
+  const reads=S.reads||{coach:{},client:{}};
+  const co=await sb.from('coaches').select('*').eq('id',u).maybeSingle();if(co.error)throw co.error;
+  if(co.data){
+    const rs=await Promise.all(['clients','client_private','packages','sessions','requests','messages','feed'].map(t=>q(t,'coach_id',u)));
+    rs.forEach(r=>{if(r.error)throw r.error});
+    const[cs,cp,ps,ss,rq,ms,fd]=rs.map(r=>r.data||[]);
+    S=blank({...blankSettings(),...(co.data.settings||{})});S.exLib=co.data.exlib||[];S.role='coach';S.reads=reads;
+    S.clients=cs.map(r=>({...r.data,id:r.id,note:(cp.find(x=>x.client_id===r.id)||{}).note||'',inviteCode:r.invite_code||null,linked:!!r.user_id}));
+    S.packages=ps.map(r=>r.data);S.sessions=ss.map(r=>r.data);S.requests=rq.map(r=>r.data);
+    S.messages=ms.map(r=>r.data).sort((a,b)=>a.t-b.t);S.feed=fd.map(r=>r.data);
+    COACH=u;
+  }else{
+    const mine=await q('clients','user_id',u);if(mine.error)throw mine.error;
+    if(!mine.data.length)return'onboard';
+    const c=mine.data[0];COACH=c.coach_id;
+    const pub=await sb.rpc('coach_public',{p_client:c.id});if(pub.error)throw pub.error;
+    const rs=await Promise.all([q('packages','client_id',c.id),sb.from('sessions').select('*'),q('requests','client_id',c.id),q('messages','client_id',c.id)]);
+    rs.forEach(r=>{if(r.error)throw r.error});
+    const[ps,ss,rq,ms]=rs.map(r=>r.data||[]);const P=pub.data||{};
+    S=blank({...blankSettings(),coach:P.coach||'教練',slots:P.slots||blankSettings().slots,quiet:P.quiet||['22:00','08:00']});
+    S.role='client';S.asClient=c.id;S.reads=reads;S.busy=P.busy||[];
+    S.clients=[{...c.data,id:c.id}];S.packages=ps.map(r=>r.data);S.sessions=ss.map(r=>r.data);S.requests=rq.map(r=>r.data);
+    S.messages=ms.map(r=>r.data).sort((a,b)=>a.t-b.t);
+  }
+  takeSnap();LKEY=KEY+'.cloud.'+u;localSave();return'ready';
+}
+function busyUI(){const a=document.activeElement;return pushing||!$('#sheet').hidden||(a&&a.matches&&a.matches('input,textarea,select')&&a.closest('#view'))}
+function scheduleReload(ms=900){clearTimeout(reloadTmr);reloadTmr=setTimeout(async()=>{
+  if(AUTH!=='ready')return;if(busyUI()){scheduleReload(2500);return}
+  try{const r=await cloudLoad();if(r==='ready'){render()}}catch(e){console.warn(e);setSync('連線中斷，稍後重試')}},ms)}
+function subscribe(){try{chan&&sb.removeChannel(chan)}catch(e){}
+  chan=sb.channel('cb-'+ME.id).on('postgres_changes',{event:'*',schema:'public'},()=>scheduleReload()).subscribe()}
+async function enterApp(){
+  AUTH='loading';render();
+  try{const r=await cloudLoad();AUTH=r;
+    if(r==='ready'){subscribe();Object.assign(R,{tab:S.role==='coach'?'today':'home',cid:null,sid:null,chat:null});hist=[];setSync('已連線雲端')}}
+  catch(e){console.warn(e);
+    try{const c=JSON.parse(localStorage.getItem(KEY+'.cloud.'+ME.id)||'null');if(c){S=c;takeSnap();AUTH='ready';setSync('目前離線，顯示上次的資料')}else{AUTH='out';authMsgText='連線失敗：'+(e.message||'請檢查網路')}}catch(_){AUTH='out'}}
+  render();
+}
+let authMsgText='';
+function authMsg(t){authMsgText=t;const e=$('#authmsg');if(e)e.textContent=t}
+function authErr(m){return /Invalid login/i.test(m)?'Email 或密碼不正確':/already registered/i.test(m)?'這個 Email 已經註冊過了，請直接登入':/at least 6/i.test(m)?'密碼至少要 6 個字元':/rate limit/i.test(m)?'嘗試太多次，請稍後再試':m}
+function vAuth(){
+  const inv=new URLSearchParams(location.search).get('invite');
+  return `${installCard()}<div class="card" style="padding:18px"><b style="font-size:21px">${inv?'教練邀請你加入教練手帳':'登入教練手帳'}</b>
+  <p class="sub" style="margin:4px 0 14px">教練和學員都用 Email 和密碼登入。第一次使用請輸入 Email、設定密碼後按「註冊新帳號」。</p>
+  <form class="f" data-form="auth"><label>Email<input name="email" type="email" autocomplete="email" inputmode="email" required></label>
+  <label>密碼（至少 6 個字元）<input name="pw" type="password" autocomplete="current-password" minlength="6" required></label>
+  <button class="btn p" name="mode" value="in">登入</button><button class="btn" name="mode" value="up">註冊新帳號</button>
+  <p id="authmsg" class="note" style="color:var(--red);margin:0">${esc(authMsgText)}</p></form></div>`;
+}
+function vOnboard(){
+  const code=new URLSearchParams(location.search).get('invite')||'';
+  return `<p class="note">登入中：${esc(ME?.email||'')}</p>
+  <div class="card" style="padding:16px;margin-bottom:12px"><b style="font-size:19px">我是學員</b><p class="sub" style="margin:4px 0 10px">輸入教練給你的 6 位數邀請碼，就會連到你的教練。</p>
+  <form class="row" data-form="claim"><input name="code" value="${esc(code)}" placeholder="邀請碼" autocapitalize="characters" style="flex:1 1 140px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:20px;letter-spacing:3px;text-transform:uppercase"><button class="btn p">加入</button></form></div>
+  <div class="card" style="padding:16px;margin-bottom:12px"><b style="font-size:19px">我是教練</b><p class="sub" style="margin:4px 0 10px">建立你的教練帳號，開始管理學員和課表。</p>
+  <button class="btn k w" data-act="beCoach">建立教練帳號</button></div>
+  <button class="btn w" data-act="logout">登出，換一個帳號</button>`;
+}
+function hydrateVideos(){
+  if(!CLOUD)return;
+  document.querySelectorAll('video[data-path]').forEach(async el=>{const p=el.dataset.path;el.removeAttribute('data-path');
+    try{const{data,error}=await sb.storage.from('videos').createSignedUrl(p,3600);if(!error&&data?.signedUrl){signed[p]=data.signedUrl;el.src=data.signedUrl}}catch(e){}});
+}
 
 /* ---------- 導覽 ---------- */
 let R={tab:'today',day:today(),cm:today().slice(0,7),cal:(()=>{try{return localStorage.getItem(KEY+'.cal')||'day'}catch(e){return'day'}})(),cid:null,sid:null,ai:0,chat:null,ctab:'log',metric:'weight',ym:today().slice(0,7),q:''},hist=[],ro=null,slotCtx=null;
@@ -392,6 +524,8 @@ function renderTabs(){
   $('#tabs').innerHTML='<div>'+t.map(([k,l])=>`<button data-act="tab" data-t="${k}" class="${R.tab===k?'on':''}"><svg viewBox="0 0 24 24">${IC[k]}</svg>${l}${k==='msg'&&ur?`<em>${ur}</em>`:''}</button>`).join('')+'</div>';
 }
 function render(){
+  if(CLOUD&&AUTH!=='ready'){$('#tabs').innerHTML='';$('#top').innerHTML=`<h1><span>教練手帳</span><span class="sync" id="sync">${esc(syncText)}</span></h1><div class="kpis"><div><b class="num" style="font-size:30px">${AUTH==='onboard'?'歡迎加入':AUTH==='out'?'請先登入':'載入中…'}</b></div></div>`;
+    $('#view').innerHTML=AUTH==='out'?vAuth():AUTH==='onboard'?vOnboard():'<div class="card empty">正在連線…</div>';return}
   if(S.role==='client'&&!cl(S.asClient)){S.asClient=S.clients[0]?.id||null;if(!S.asClient)S.role='coach'}
   renderTabs();renderTop();
   const v=$('#view'),c=S.role==='coach';
@@ -405,6 +539,7 @@ function render(){
   if(c&&R.tab==='clients'&&!R.cid&&!R.sid&&!R.chat)listClients();
   const on=$('.strip .on');on&&on.scrollIntoView({inline:'center',block:'nearest'});
   const ch=$('.chat');if(ch){markRead();const l=ch.lastElementChild;l&&l.scrollIntoView({block:'end'})}
+  hydrateVideos();
 }
 function markRead(){const cid=S.role==='coach'?R.chat:S.asClient;if(!cid)return;const w=me();if(unread(cid,w)){S.reads[w][cid]=Date.now();localSave();renderTabs()}}
 function renderTop(){
@@ -412,14 +547,14 @@ function renderTop(){
   if(S.role==='coach'){
     const m=month(T.slice(0,7)),n=S.sessions.filter(s=>s.date===T&&sState(s)!=='cancel').length;
     const h=new Date().getHours(),hi=h<11?'早安':h<18?'午安':'晚安';
-    $('#top').innerHTML=`<h1><span>${hi}，${esc(S.settings.coach)}</span><button class="role" data-act="role">切換到學員視角</button></h1>
+    $('#top').innerHTML=`<h1><span>${hi}，${esc(S.settings.coach)}</span>${CLOUD?'':'<button class="role" data-act="role">切換到學員視角</button>'}</h1>
     <div class="kpis"><div><b class="num">${n}</b><span>今日課程</span></div><div><b class="num">${m.ch.length}</b><span>本月已扣堂數</span></div><div><b class="num">${money(m.net)}</b><span>本月淨收入</span></div></div>
     <p class="demo"><span id="sync">${esc(syncText)}</span>${S.demo?'・目前是示範資料，可在「設定」清空':''}</p>`;
   }else{
     const c=cl(S.asClient),u=upcoming(c.id)[0];
-    $('#top').innerHTML=`<h1><span>嗨，${esc(c.name)}</span><button class="role" data-act="role">回到教練視角</button></h1>
+    $('#top').innerHTML=`<h1><span>嗨，${esc(c.name)}</span>${CLOUD?'':'<button class="role" data-act="role">回到教練視角</button>'}</h1>
     <div class="kpis"><div><b class="num">${cLeft(c.id)}</b><span>剩餘堂數</span></div><div><b class="num">${u?fmtD(u.s.date).replace(/（.）/,'')+' '+esc(u.s.time):'–'}</b><span>下一堂</span></div></div>
-    <p class="demo">學員視角預覽：正式版學員會用自己的手機登入。<span id="sync" hidden>${esc(syncText)}</span></p>`;
+    <p class="demo">${CLOUD?`<span id="sync">${esc(syncText)}</span>・${esc(S.settings.coach)} 的學員`:`學員視角預覽：正式版學員會用自己的手機登入。<span id="sync" hidden>${esc(syncText)}</span>`}</p>`;
   }
 }
 
@@ -513,13 +648,13 @@ function vClient(){
       <div style="display:block"><span class="sub">訓練目標</span><br>${esc(c.goal||'–')}</div>
       <div style="display:block"><span class="sub">傷病史與注意事項</span><br>${esc(c.health||'–')}</div>
       <div style="display:block"><span class="sub">備註（學員看不到）</span><br>${esc(c.note||'–')}</div></div>
-    <div class="row" style="margin-top:10px"><button class="btn" data-act="editClient">編輯資料</button><button class="btn" data-act="invite">學員邀請連結</button><button class="btn d" data-act="delClient">刪除學員</button></div>`;
+    <div class="row" style="margin-top:10px"><button class="btn" data-act="editClient">編輯資料</button><button class="btn" data-act="invite">${CLOUD&&c.linked?'學員已綁定 App ✓':'邀請學員加入 App'}</button><button class="btn d" data-act="delClient">刪除學員</button></div>`;
   }
   return `<button class="back" data-act="back">‹ 返回</button>
   <div class="head2"><div><h3>${esc(c.name)}</h3><p>${esc(c.goal||'')}</p></div></div>
   ${c.health&&c.health!=='無'?`<div class="card" style="padding:10px 14px;margin-bottom:10px;border-color:var(--brand)"><b style="font-size:13px;color:var(--brandD)">注意</b> ${esc(c.health)}</div>`:''}
   <div class="stats"><div class="card"><b class="num" style="color:${l<=3?'var(--red)':'inherit'}">${l}</b><span>剩餘堂數</span></div><div class="card"><b class="num">${dn}</b><span>累計已扣</span></div><div class="card"><b class="num" style="font-size:${e?24:30}px">${e?fmtD(e).replace(/（.）/,''):'–'}</b><span>最近到期</span></div></div>
-  <div class="row"><button class="btn p" data-act="schedule" data-cid="${c.id}">排課</button><button class="btn" data-act="openChat" data-id="${c.id}">傳訊息${unread(c.id,'coach')?` (${unread(c.id,'coach')})`:''}</button></div>
+  <div class="row"><button class="btn p" data-act="schedule" data-cid="${c.id}">排課</button><button class="btn" data-act="openChat" data-id="${c.id}">傳訊息${unread(c.id,'coach')?` (${unread(c.id,'coach')})`:''}</button>${CLOUD&&!c.linked?'<button class="btn" data-act="invite">邀請加入 App</button>':''}</div>
   <div class="seg">${tabs.map(([k,t])=>`<button data-act="ctab" data-k="${k}" class="${R.ctab===k?'on':''}">${t}</button>`).join('')}</div>${body}`;
 }
 function pkgRow(p){const u=used(p),ex=expired(p);return `<div style="display:block"><div class="row" style="justify-content:space-between"><b>${p.sessions} 堂方案・${money(p.price)}</b><span class="chip ${ex||pLeft(p)<=0?'mute':''}">${ex?'已過期':pLeft(p)<=0?'已用完':'使用中'}</span></div>
@@ -553,11 +688,11 @@ function exBlock(a,i,edit){
   const e=a.exercises[i];
   const sets=edit?e.sets.map((t,j)=>`<div class="set"><span class="num">${j+1}</span><label><input inputmode="decimal" data-e="${i}" data-s="${j}" data-f="w" value="${esc(t.w)}" aria-label="重量"><em>kg</em></label><label><input inputmode="numeric" data-e="${i}" data-s="${j}" data-f="r" value="${esc(t.r)}" aria-label="次數"><em>下</em></label><button class="x" data-act="delSet" data-i="${i}" data-j="${j}" aria-label="刪除這組">−</button></div>`).join('')+`<button class="btn w s" data-act="addSet" data-i="${i}">＋ 再一組（複製上一組）</button>`
     :`<div class="ro">${e.sets.map(t=>(t.w!==''&&+t.w?t.w+'kg × ':'')+(t.r||'')).map(esc).join('、')||'—'}</div>`;
-  const vids=(e.videos||[]).map((v,k)=>`<figure><video controls playsinline preload="metadata" src="${esc(vsrc(v))}"></video><figcaption>${esc(v.by||'')}・${esc(v.name||'影片')}${v.temp?'（未存到雲端）':''}${edit||v.byRole===me()?` <button class="x" style="width:28px;height:28px;font-size:16px" data-act="delVid" data-i="${i}" data-k="${k}" aria-label="刪除影片">×</button>`:''}</figcaption></figure>`).join('');
+  const vids=(e.videos||[]).map((v,k)=>`<figure><video controls playsinline preload="metadata" ${vsrc(v)?`src="${esc(vsrc(v))}"`:''} ${v.path&&!vsrc(v)?`data-path="${esc(v.path)}"`:''}></video><figcaption>${esc(v.by||'')}・${esc(v.name||'影片')}${v.temp?'（未存到雲端）':''}${edit||v.byRole===me()?` <button class="x" style="width:28px;height:28px;font-size:16px" data-act="delVid" data-i="${i}" data-k="${k}" aria-label="刪除影片">×</button>`:''}</figcaption></figure>`).join('');
   return `<div class="card ex"><header><b>${esc(e.name)}</b>${edit?`<button class="x" data-act="delEx" data-i="${i}" aria-label="刪除動作">×</button>`:''}</header>${sets}
   ${vids?`<div class="vids">${vids}</div>`:''}<label class="vup" style="margin-top:8px">＋ 上傳這個動作的影片<input type="file" accept="video/*" data-vid="${i}"></label></div>`;
 }
-const vsrc=v=>v.id?'/_blob/'+v.id:(v.url||'');
+const vsrc=v=>v.path?(signed[v.path]||''):v.id?'/_blob/'+v.id:(v.url||'');
 const curAtt=()=>{const s=S.sessions.find(x=>x.id===R.sid);if(!s)return[];const a=S.role==='coach'?s.attendees[Math.min(R.ai,s.attendees.length-1)]:s.attendees.find(x=>x.clientId===S.asClient);return[s,a]};
 
 function libChips(a,q=''){
@@ -646,6 +781,7 @@ function vSettings(){
   <button class="btn p">儲存時段</button></form>
   <h2>我的動作選單 <small>${S.exLib.length} 個動作</small></h2>
   <div class="card" style="padding:14px"><p class="note" style="margin:0 0 10px">上課記錄課表時，從這裡點一下就能加入動作。</p><button class="btn w" data-act="manageLib">管理我的動作選單</button></div>
+  ${CLOUD?`<h2>帳號</h2><div class="card f" style="padding:14px"><span class="sub">登入中：${esc(ME?.email||'')}・資料存在雲端，換手機登入同一個帳號就能看到</span><button class="btn" data-act="logout">登出</button></div>`:''}
   <h2>資料備份</h2>
   <div class="card f" style="padding:14px">
   <p class="note" style="margin:0">登入 Claude 時資料會同步到你的帳號；否則只存在這個瀏覽器。</p>
@@ -654,7 +790,7 @@ function vSettings(){
   <button class="btn" data-act="import">匯入貼上的資料</button></div>
   <h2>重設</h2>
   <div class="card f" style="padding:14px">
-  <button class="btn" data-act="reset" data-k="sample">載入示範資料（看範例用，會蓋掉現有資料）</button>
+  ${CLOUD?'':'<button class="btn" data-act="reset" data-k="sample">載入示範資料（看範例用，會蓋掉現有資料）</button>'}
   <button class="btn d" data-act="reset" data-k="empty">清空所有資料，從零開始</button></div>`;
 }
 
@@ -693,8 +829,9 @@ function vMine(){
   <h2>我的方案</h2><div class="card list">${pkgs(c.id).length?pkgs(c.id).sort((a,b)=>a.buyDate<b.buyDate?1:-1).map(pkgRow).join(''):'<div class="empty">還沒有方案</div>'}</div>
   <h2>身體數據</h2>${bodyTab(c)}
   <h2>健康狀況</h2><div class="card" style="padding:12px 14px">${esc(c.health||'未填寫')}<div style="margin-top:8px"><button class="btn s" data-act="editHealth">補充或更正</button></div></div>
-  <h2>預覽其他學員</h2><div class="card f" style="padding:14px"><select id="asc" class="search" style="margin:0">${S.clients.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
-  <p class="note" style="margin:0">驗證版用：切換要模擬哪一位學員。</p></div>`;
+  ${CLOUD?`<h2>帳號</h2><div class="card f" style="padding:14px"><span class="sub">登入中：${esc(ME?.email||'')}</span><button class="btn" data-act="logout">登出</button></div>`
+  :`<h2>預覽其他學員</h2><div class="card f" style="padding:14px"><select id="asc" class="search" style="margin:0">${S.clients.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
+  <p class="note" style="margin:0">驗證版用：切換要模擬哪一位學員。</p></div>`}`;
 }
 
 /* ---------- 表單 ---------- */
@@ -769,7 +906,14 @@ function addEx(n){n=n.trim();if(!n)return;const[s,a]=curAtt();
 async function upVideo(inp){
   const f=inp.files&&inp.files[0];if(!f)return;const[s,a]=curAtt();if(!a)return;const e=a.exercises[+inp.dataset.vid];
   const v={name:f.name.slice(0,40),by:S.role==='coach'?S.settings.coach:nm(S.asClient),byRole:me(),t:Date.now()};
-  if(assets){
+  if(CLOUD){
+    if(f.size>50*1024*1024){toast('影片超過 50MB，請先剪短再上傳');return}
+    const ext=(f.name.split('.').pop()||'mp4').replace(/[^a-z0-9]/gi,'').slice(0,5)||'mp4',path=`${S.role==='coach'?ME.id:COACH}/${uid()}.${ext}`;
+    toast('影片上傳中，請不要關閉 App…');
+    const{error}=await sb.storage.from('videos').upload(path,f,{contentType:f.type||'video/mp4'});
+    if(error){toast('影片上傳失敗：'+(error.message||'請稍後再試'));return}
+    v.path=path;signed[path]=URL.createObjectURL(f);toast('影片已上傳');
+  }else if(assets){
     if(f.size>20*1024*1024){toast('影片超過 20MB，請先剪短再上傳（正式版會自動壓縮）');return}
     toast('影片上傳中…');
     try{const r=await assets.upload(f);v.id=r.id;toast('影片已上傳')}catch(err){v.url=URL.createObjectURL(f);v.temp=true;toast('上傳失敗，影片只暫存在這次瀏覽')}
@@ -778,7 +922,7 @@ async function upVideo(inp){
 }
 const ACT={
   tab:b=>{hist=[];Object.assign(R,{tab:b.dataset.t,cid:null,sid:null,chat:null});render();scrollTo(0,0)},
-  role:()=>{if(S.role==='coach'&&!S.clients.length){toast('先新增學員，才能預覽學員看到的畫面');return}S.role=S.role==='coach'?'client':'coach';if(S.role==='client'&&!S.asClient)S.asClient=S.clients[0]?.id;hist=[];Object.assign(R,{tab:S.role==='coach'?'today':'home',cid:null,sid:null,chat:null});localSave();render();scrollTo(0,0)},
+  role:()=>{if(CLOUD)return;if(S.role==='coach'&&!S.clients.length){toast('先新增學員，才能預覽學員看到的畫面');return}S.role=S.role==='coach'?'client':'coach';if(S.role==='client'&&!S.asClient)S.asClient=S.clients[0]?.id;hist=[];Object.assign(R,{tab:S.role==='coach'?'today':'home',cid:null,sid:null,chat:null});localSave();render();scrollTo(0,0)},
   day:b=>{R.day=b.dataset.d;render()},
   install:async()=>{if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;render()},
   noInstall:()=>{try{localStorage.setItem(KEY+'.noInstall','1')}catch(e){}render()},
@@ -799,7 +943,20 @@ const ACT={
   delMetric:b=>{cl(S.role==='coach'?R.cid:S.asClient).metrics.splice(+b.dataset.i,1);save();render()},
   editSess:()=>fSess(curAtt()[0]),
   editHealth:()=>{const c=cl(S.asClient);sheet(`${H('健康狀況')}<form class="f" data-form="health"><label>舊傷、開刀、慢性病、用藥等<textarea name="h">${esc(c.health)}</textarea></label><button class="btn p">儲存並通知教練</button></form>`)},
-  invite:()=>{const c=cl(R.cid);sheet(`${H('學員邀請連結')}<p>把這個連結傳給 ${esc(c.name)}，下載 App 後打開就會綁定到你，過去的紀錄也會一起出現。</p><textarea id="mt" class="search" readonly style="padding:12px;min-height:70px">https://coachbook.app/join/${esc(c.id)}</textarea><button class="btn p w" data-act="copy">複製連結</button><p class="note">驗證版的連結僅示意，按上方「切換到學員視角」可預覽學員看到的畫面。</p>`)},
+  invite:()=>{const c=cl(R.cid);
+    if(!CLOUD){sheet(`${H('學員邀請連結')}<p>雲端版才能邀請學員。這個網址目前是單機模式。</p>`);return}
+    if(c.linked){sheet(`${H('學員帳號')}<p>${esc(c.name)} 已經用自己的 App 帳號綁定到你了，你們的資料會自動同步。</p>`);return}
+    if(!c.inviteCode){c.inviteCode=genCode();save()}
+    const link=`${location.origin}${location.pathname}?invite=${c.inviteCode}`;
+    sheet(`${H('邀請學員加入')}<p style="margin:0 0 8px">${esc(c.name)} 的邀請碼</p><div class="num" style="font-size:44px;letter-spacing:4px;text-align:center;margin:6px 0 12px;color:var(--brandD)">${esc(c.inviteCode)}</div>
+    <p class="note" style="margin:0 0 6px">把下面這段訊息傳給學員。學員打開連結、註冊後，邀請碼會自動帶入。</p>
+    <textarea id="mt" class="search" readonly style="padding:12px;min-height:120px">${esc(`${c.name} 你好，我用「教練手帳」管理課程，請用手機打開這個連結註冊並加入主畫面：
+${link}
+註冊後輸入邀請碼：${c.inviteCode}`)}</textarea>
+    <button class="btn p w" data-act="copy">複製邀請訊息</button>`)},
+  logout:async()=>{try{await sb.auth.signOut()}catch(e){}},
+  beCoach:async b=>{b.disabled=true;const{error}=await sb.from('coaches').insert({id:ME.id,settings:blankSettings(),exlib:[]});
+    if(error&&!/duplicate/i.test(error.message)){toast('建立失敗：'+error.message);b.disabled=false;return}await enterApp()},
   ym:b=>{const[y,m]=R.ym.split('-').map(Number),d=new Date(y,m-1+ +b.dataset.d,1);R.ym=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;render()},
   copy:async()=>{const t=$('#mt')||$('#exp');try{await navigator.clipboard.writeText(t.value);toast('已複製')}catch(e){t.select();toast('請長按文字手動複製')}},
   export:()=>sheet(`${H('備份資料')}<textarea id="exp" class="search" style="min-height:200px;padding:12px;font-size:13px" readonly>${esc(JSON.stringify(S))}</textarea><button class="btn p w" data-act="copy">複製</button>`),
@@ -829,7 +986,7 @@ const ACT={
   delEx:b=>{curAtt()[1].exercises.splice(+b.dataset.i,1);save();render()},
   addSet:b=>{const e=curAtt()[1].exercises[+b.dataset.i],l=e.sets[e.sets.length-1];e.sets.push(l?{...l}:{w:'',r:''});save();render()},
   delSet:b=>{curAtt()[1].exercises[+b.dataset.i].sets.splice(+b.dataset.j,1);save();render()},
-  delVid:b=>{if(!arm(b,'確認？'))return;curAtt()[1].exercises[+b.dataset.i].videos.splice(+b.dataset.k,1);save();render()},
+  delVid:b=>{const vs=curAtt()[1].exercises[+b.dataset.i].videos,v=vs[+b.dataset.k];vs.splice(+b.dataset.k,1);if(CLOUD&&v?.path)sb.storage.from('videos').remove([v.path]).catch(()=>{});save();render()},
   reqOk:b=>{const r=S.requests.find(x=>x.id===b.dataset.id),last=cAtts(r.clientId).sort((x,y)=>key(x.s)<key(y.s)?1:-1)[0]?.s;
     S.sessions.push({id:uid(),date:r.date,time:r.time,dur:60,venue:last?.venue||S.settings.venues[0]||'',venueFee:last?.venueFee??S.settings.fee,log:[{t:Date.now(),who:S.settings.coach,text:'教練確認學員的預約申請'}],attendees:[{clientId:r.clientId,st:'booked',packageId:null,note:'',exercises:[]}]});
     r.status='ok';sysMsg(r.clientId,`教練已確認你 ${fmtD(r.date)} ${r.time} 的預約`);save();render();toast('已確認並排入課表')},
@@ -897,13 +1054,20 @@ ACT.cfYes=()=>{const p=cfPending;cfPending=null;closeSheet();if(p)ACT[p.act](p.b
 ACT.cfNo=()=>{cfPending=null;closeSheet()};
 
 const F={
+  auth:(d,sub)=>{const email=d.get('email').trim(),pw=d.get('pw'),up=sub?.value==='up';authMsg('');
+    (async()=>{const r=up?await sb.auth.signUp({email,password:pw}):await sb.auth.signInWithPassword({email,password:pw});
+      if(r.error){authMsg(authErr(r.error.message));return}
+      if(up&&!r.data.session){authMsg('註冊成功，請先到信箱點確認信，再回來登入。');return}})();return'keep'},
+  claim:d=>{const code=d.get('code').trim();if(!code)return'keep';
+    (async()=>{const{error}=await sb.rpc('claim_invite',{p_code:code});if(error){toast(/邀請碼/.test(error.message)?'邀請碼不正確或已經用過，請跟教練確認':'綁定失敗：'+error.message);return}
+      history.replaceState(null,'',location.pathname);toast('綁定成功！');await enterApp()})();return'keep'},
   schedule:d=>{const ids=d.getAll('cid');if(!ids.length){toast('請至少勾選一位學員');return'keep'}const n=+d.get('rep')||1;
     for(let i=0;i<n;i++)S.sessions.push({id:uid(),date:addD(d.get('date'),i*7),time:d.get('time'),dur:60,venue:d.get('venue').trim(),venueFee:+d.get('fee')||0,log:[],attendees:ids.map(cid=>({clientId:cid,st:'booked',packageId:null,note:'',exercises:[]}))});
     ids.forEach(cid=>sysMsg(cid,`教練幫你排了 ${fmtD(d.get('date'))} ${d.get('time')} 的課${n>1?`（每週固定，共 ${n} 堂）`:''}`));
     R.day=d.get('date');toast(n>1?`已排 ${n} 堂`:'已排課')},
   client:d=>{const o={name:d.get('name').trim(),phone:d.get('phone').trim(),goal:d.get('goal').trim(),health:d.get('health').trim(),note:d.get('note').trim()};
     if(!d.has('ps')&&cl(R.cid)){Object.assign(cl(R.cid),o);return}
-    const c={id:uid(),created:today(),metrics:[],line:'',...o};S.clients.push(c);S.demo=false;
+    const c={id:uid(),created:today(),metrics:[],line:'',...o};if(CLOUD)c.inviteCode=genCode();S.clients.push(c);S.demo=false;
     const ps=+d.get('ps');if(ps>0){const x=new Date();x.setMonth(x.getMonth()+ +d.get('pe'));S.packages.push({id:uid(),clientId:c.id,sessions:ps,price:+d.get('pp')||0,buyDate:today(),expire:+d.get('pe')?ymd(x):'',cancelHours:+d.get('ch')||24})}
     hist.push({...R});R.cid=c.id;R.ctab='log'},
   pkg:d=>{S.packages.push({id:uid(),clientId:R.cid,sessions:+d.get('ps'),price:+d.get('pp'),buyDate:d.get('bd')||today(),expire:d.get('ex')||'',cancelHours:+d.get('ch')||24});R.ctab='pkg';toast('已新增方案')},
@@ -925,7 +1089,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,h=F[f.dataset.form];if(!h)return;
-  if(h(new FormData(f))==='keep')return;
+  if(h(new FormData(f),e.submitter)==='keep')return;
   save();closeSheet();render();
 });
 document.addEventListener('input',e=>{
@@ -945,12 +1109,26 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&!e.shiftKey&&e.target.closest('.compose')&&!e.isComposing){e.preventDefault();e.target.form.requestSubmit()}
 });
 
+const WANT=SB_URL.startsWith('https://')&&canPWA;
+CLOUD=WANT&&!!window.supabase;
+if(WANT&&!CLOUD){$('#tabs').innerHTML='';$('#top').innerHTML='<h1><span>教練手帳</span></h1>';$('#view').innerHTML='<div class="card empty">連不上網路，請確認網路後把 App 關掉重新打開。</div>'}
+else if(CLOUD){
+  S=blank();sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  render();
+  sb.auth.getSession().then(({data})=>{ME=data.session?.user||null;if(ME)enterApp();else{AUTH='out';render()}});
+  sb.auth.onAuthStateChange((ev,ses)=>{
+    if(ev==='SIGNED_IN'&&(!ME||ME.id!==ses.user.id)){ME=ses.user;enterApp()}
+    if(ev==='SIGNED_OUT'){ME=null;AUTH='out';S=blank();snap={};try{chan&&sb.removeChannel(chan)}catch(e){};authMsgText='';render()}});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&AUTH==='ready')scheduleReload(200)});
+}else{
 if(S.role==='client')R.tab='home';
 render();
+}
 if(canPWA&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ---------- 雲端同步與影片上傳（登入 Claude 時） ---------- */
 (async()=>{
+  if(CLOUD)return;
   if(!window.claude||typeof claude.use!=='function'){setSync('資料存在此裝置');return}
   claude.use('assets').then(a=>{assets=a||null}).catch(()=>{});
   const to=setTimeout(()=>setSync('資料存在此裝置'),10000);
