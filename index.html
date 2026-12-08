@@ -148,6 +148,15 @@ h2 small{font-size:13px;color:var(--mute);font-weight:400}
 .bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:4px}
 .bar i{display:block;height:100%;background:var(--brand)}
 .log{font-size:13px;color:var(--mute);padding:10px 14px}
+.sg{padding:10px 8px 12px}
+.sgrow{display:grid;grid-template-columns:40px repeat(7,minmax(0,1fr));gap:4px;margin-top:4px}
+.sghead span{text-align:center;font-size:14px;font-weight:700}.sghead .we{color:var(--brandD)}
+.sgt{font-size:13px;color:var(--mute);line-height:30px}
+.sgc{height:30px;border-radius:6px;border:1px solid var(--line);background:var(--bg);padding:0}
+.sgc.on{background:var(--brand);border-color:var(--brand)}
+.sglegend{display:flex;gap:14px;align-items:center;margin-top:10px;font-size:13px;color:var(--mute);padding-left:4px;flex-wrap:wrap}
+.sglegend i{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid var(--line);background:var(--bg);vertical-align:-2px;margin-right:4px}
+.sglegend i.on{background:var(--brand);border-color:var(--brand)}
 .log div{padding:3px 0}
 </style>
 
@@ -488,7 +497,7 @@ function vAuth(){
   <form class="f" data-form="auth" novalidate><label>Email<input name="email" type="email" autocomplete="email" inputmode="email" required></label>
   <label>密碼（至少 6 個字元）<input name="pw" type="password" autocomplete="current-password" minlength="6" required></label>
   <button class="btn p" name="mode" value="in">登入</button><button class="btn" name="mode" value="up">註冊新帳號</button>
-  <p class="note" style="margin:0">版本 2026-12-08d</p></form></div>`;
+  <p class="note" style="margin:0">版本 2026-12-08e</p></form></div>`;
 }
 function vOnboard(){
   const code=new URLSearchParams(location.search).get('invite')||'';
@@ -776,10 +785,9 @@ function vSettings(){
   <div class="two"><label>休息時段開始<input name="q0" type="time" value="${esc(st.quiet[0])}"></label><label>休息時段結束<input name="q1" type="time" value="${esc(st.quiet[1])}"></label></div>
   <p class="note" style="margin:0">休息時段內學員的訊息不會推播給你。</p>
   <button class="btn p">儲存設定</button></form>
-  <h2>可預約時段 <small>學員改期、申請預約時只能選這些時間</small></h2>
-  <form class="card f" style="padding:14px" data-form="slots">
-  ${[1,2,3,4,5,6,0].map(d=>`<label>週${WK[d]}<input name="d${d}" value="${esc(st.slots[d]||'')}" placeholder="例：07:00-11:00, 17:00-22:00；留空代表休息"></label>`).join('')}
-  <button class="btn p">儲存時段</button></form>
+  <h2 id="slots">可預約時段</h2>
+  <p class="note" style="margin-top:-4px">點格子切換。橘色的時間，學員改期或申請預約時可以選；你自己排課不受限制。一格 1 小時，改完自動儲存。</p>
+  ${slotGrid()}
   <h2>我的動作選單 <small>${S.exLib.length} 個動作</small></h2>
   <div class="card" style="padding:14px"><p class="note" style="margin:0 0 10px">上課記錄課表時，從這裡點一下就能加入動作。</p><button class="btn w" data-act="manageLib">管理我的動作選單</button></div>
   ${CLOUD?`<h2>帳號</h2><div class="card f" style="padding:14px"><span class="sub">登入中：${esc(ME?.email||'')}・資料存在雲端，換手機登入同一個帳號就能看到</span><button class="btn" data-act="logout">登出</button></div>`:''}
@@ -793,6 +801,21 @@ function vSettings(){
   <div class="card f" style="padding:14px">
   ${CLOUD?'':'<button class="btn" data-act="reset" data-k="sample">載入示範資料（看範例用，會蓋掉現有資料）</button>'}
   <button class="btn d" data-act="reset" data-k="empty">清空所有資料，從零開始</button></div>`;
+}
+
+const SG_H=[...Array(16)].map((_,i)=>i+6),SG_D=[1,2,3,4,5,6,0];
+function slotHours(d){const s=new Set();String(S.settings.slots[d]||'').split(/[,，、]/).forEach(r=>{const m=r.trim().match(/^(\d{1,2}):(\d{2})\s*[-~–]\s*(\d{1,2}):(\d{2})$/);if(!m)return;
+  const a=+m[1]*60+ +m[2],b=+m[3]*60+ +m[4];for(let h=0;h<24;h++)if(h*60>=a&&h*60+60<=b)s.add(h)});return s}
+function setSlotHours(d,set){const hs=[...set].sort((a,b)=>a-b),out=[];let st=null,pv=null;
+  hs.forEach(h=>{if(st===null){st=h;pv=h}else if(h===pv+1)pv=h;else{out.push([st,pv+1]);st=h;pv=h}});if(st!==null)out.push([st,pv+1]);
+  S.settings.slots[d]=out.map(([a,b])=>pad(a)+':00-'+pad(b)+':00').join(', ')}
+function slotGrid(){
+  const sets={};SG_D.forEach(d=>sets[d]=slotHours(d));
+  const total=SG_D.reduce((a,d)=>a+sets[d].size,0);
+  return `<div class="card sg"><div class="sgrow sghead"><span></span>${SG_D.map(d=>`<span class="${d===0||d===6?'we':''}">${WK[d]}</span>`).join('')}</div>
+  ${SG_H.map(hh=>`<div class="sgrow"><span class="sgt num">${pad(hh)}:00</span>${SG_D.map(d=>`<button class="sgc ${sets[d].has(hh)?'on':''}" data-act="slotCell" data-d="${d}" data-h="${hh}" aria-label="週${WK[d]} ${hh} 點${sets[d].has(hh)?' 開放':' 不開放'}" aria-pressed="${sets[d].has(hh)}"></button>`).join('')}</div>`).join('')}
+  <div class="sglegend"><span><i class="on"></i>開放預約</span><span><i></i>不開放</span><span class="num" style="margin-left:auto">每週 ${total} 個時段</span></div></div>
+  <div class="row" style="margin-top:8px"><button class="btn" data-act="slotWeekday">把週一套用到週二～週五</button><button class="btn" data-act="slotClear">清空全部</button></div>`;
 }
 
 /* ---------- 學員視角 ---------- */
@@ -925,6 +948,10 @@ const ACT={
   tab:b=>{hist=[];Object.assign(R,{tab:b.dataset.t,cid:null,sid:null,chat:null});render();scrollTo(0,0)},
   role:()=>{if(CLOUD)return;if(S.role==='coach'&&!S.clients.length){toast('先新增學員，才能預覽學員看到的畫面');return}S.role=S.role==='coach'?'client':'coach';if(S.role==='client'&&!S.asClient)S.asClient=S.clients[0]?.id;hist=[];Object.assign(R,{tab:S.role==='coach'?'today':'home',cid:null,sid:null,chat:null});localSave();render();scrollTo(0,0)},
   day:b=>{R.day=b.dataset.d;render()},
+  slotCell:b=>{const d=+b.dataset.d,hh=+b.dataset.h,s=slotHours(d);s.has(hh)?s.delete(hh):s.add(hh);setSlotHours(d,s);save();
+    b.classList.toggle('on',s.has(hh));b.setAttribute('aria-pressed',s.has(hh));const t=document.querySelector('.sglegend .num');if(t)t.textContent=`每週 ${SG_D.reduce((a,x)=>a+slotHours(x).size,0)} 個時段`},
+  slotWeekday:()=>{[2,3,4,5].forEach(d=>S.settings.slots[d]=S.settings.slots[1]||'');save();render();toast('已把週一的時段套用到週二～週五')},
+  slotClear:()=>{[0,1,2,3,4,5,6].forEach(d=>S.settings.slots[d]='');save();render();toast('已清空')},
   install:async()=>{if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;render()},
   noInstall:()=>{try{localStorage.setItem(KEY+'.noInstall','1')}catch(e){}render()},
   cal:b=>{R.cal=b.dataset.v;R.cm=R.day.slice(0,7);try{localStorage.setItem(KEY+'.cal',R.cal)}catch(e){}render()},
@@ -1042,6 +1069,8 @@ const CF={
   delEx:b=>{const e=curAtt()[1].exercises[+b.dataset.i];return{t:`刪除「${esc(e.name)}」這個動作？`,b:wrapP('這堂課記錄的組數和影片會一起刪掉。你的動作選單不受影響。'),y:'確定刪除',n:'取消刪除',d:1}},
   delVid:()=>({t:'確定刪除這支影片嗎？',b:wrapP('刪除後無法復原。'),y:'確定刪除',n:'取消刪除',d:1}),
   delMetric:()=>({t:'確定刪除這筆量測紀錄嗎？',b:wrapP('刪除後無法復原。'),y:'確定刪除',n:'取消刪除',d:1}),
+  slotWeekday:()=>({t:'把週一的時段套用到週二～週五？',b:wrapP(`週一目前是：${esc(S.settings.slots[1]||'休息')}`)+wrapP('週二到週五原本的設定會被取代。'),y:'確定套用',n:'取消'}),
+  slotClear:()=>({t:'清空所有可預約時段？',b:wrapP('學員將無法自己改期或申請預約，直到你重新設定。'),y:'確定清空',n:'取消',d:1}),
   libDel:b=>({t:`從選單移除「${esc(S.exLib[+b.dataset.i])}」？`,b:wrapP('已經記錄的課表不受影響，之後也可以再加回來。'),y:'確定移除',n:'取消',d:1}),
   delSess:()=>{const[s]=curAtt();if(!s)return null;const ch=s.attendees.filter(a=>CH.includes(a.st)).length,lg=s.attendees.some(a=>a.exercises.length);
     return{t:'確定要刪除這堂課嗎？',b:box(`<b>${fmtD(s.date)} ${esc(s.time)}</b><br><span class="sub">${esc(sNames(s))}・${esc(s.venue||'未填地點')}</span>`)+wrapP(`刪除後無法復原${lg?'，這堂課的課表、筆記和影片也會一起刪掉':''}。`)+(ch?`<p style="margin:0 0 8px;color:var(--red)">這堂課已經扣了 ${ch} 堂，刪除後扣掉的堂數會退回給學員。</p>`:'')+'<p class="note" style="margin:0 0 8px">如果只是學員沒來或要取消，建議用「取消」或「學員未到」，紀錄會保留。</p>',y:'確定刪除',n:'取消刪除',d:1}},
