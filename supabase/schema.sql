@@ -261,3 +261,12 @@ do $$ declare t text; begin
     end;
   end loop;
 end $$;
+
+-- ========== 資料表存取權限 ==========
+-- 新的 Supabase 專案不會自動把資料表開放給 App 使用，要明確授權給登入的使用者。
+-- 實際能讀寫哪些資料，仍由上面的 RLS 規則把關；沒登入的人（anon）完全沒有權限。
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on
+  public.coaches, public.clients, public.client_private, public.packages,
+  public.sessions, public.requests, public.messages, public.feed
+  to authenticated;
