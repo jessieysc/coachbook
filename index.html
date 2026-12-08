@@ -479,7 +479,7 @@ async function enterApp(){
 }
 let authMsgText='';
 function authMsg(t){authMsgText=t;const e=$('#authmsg');if(e){e.textContent=t;e.hidden=!t}if(t&&!/中…$/.test(t))toast(t)}
-function authErr(m){return /Invalid login/i.test(m)?'Email 或密碼不正確。如果還沒有帳號，請按「註冊新帳號」':/already registered/i.test(m)?'這個 Email 已經註冊過了，請直接登入':/at least 6/i.test(m)?'密碼至少要 6 個字元':/rate limit/i.test(m)?'嘗試太多次，請稍後再試':m}
+function authErr(m){return m==='TIMEOUT'?'登入等太久沒有回應。請把其他開著的教練手帳視窗都關掉，再重新打開 App 試一次':/Invalid login/i.test(m)?'Email 或密碼不正確。如果還沒有帳號，請按「註冊新帳號」':/already registered/i.test(m)?'這個 Email 已經註冊過了，請直接登入':/at least 6/i.test(m)?'密碼至少要 6 個字元':/rate limit/i.test(m)?'嘗試太多次，請稍後再試':m}
 function vAuth(){
   const inv=new URLSearchParams(location.search).get('invite');
   return `${installCard()}<div class="card" style="padding:18px"><b style="font-size:21px">${inv?'教練邀請你加入教練手帳':'登入教練手帳'}</b>
@@ -488,7 +488,7 @@ function vAuth(){
   <form class="f" data-form="auth" novalidate><label>Email<input name="email" type="email" autocomplete="email" inputmode="email" required></label>
   <label>密碼（至少 6 個字元）<input name="pw" type="password" autocomplete="current-password" minlength="6" required></label>
   <button class="btn p" name="mode" value="in">登入</button><button class="btn" name="mode" value="up">註冊新帳號</button>
-  <p class="note" style="margin:0">版本 2026-12-08b</p></form></div>`;
+  <p class="note" style="margin:0">版本 2026-12-08c</p></form></div>`;
 }
 function vOnboard(){
   const code=new URLSearchParams(location.search).get('invite')||'';
@@ -1065,7 +1065,8 @@ const F={
     if(pw.length<6){authMsg('密碼至少要 6 個字元');return'keep'}
     const bs=document.querySelectorAll('form[data-form=auth] button');bs.forEach(b=>b.disabled=true);authMsg(up?'註冊中…':'登入中…');
     (async()=>{let r;
-      try{r=up?await sb.auth.signUp({email,password:pw}):await sb.auth.signInWithPassword({email,password:pw})}
+      const tmo=new Promise(res=>setTimeout(()=>res({error:{message:'TIMEOUT'}}),15000));
+      try{r=await Promise.race([up?sb.auth.signUp({email,password:pw}):sb.auth.signInWithPassword({email,password:pw}),tmo])}
       catch(e){r={error:{message:e.message||'連線失敗'}}}
       bs.forEach(b=>b.disabled=false);
       if(r.error){authMsg(authErr(r.error.message));return}
@@ -1126,9 +1127,9 @@ const WANT=SB_URL.startsWith('https://')&&canPWA;
 CLOUD=WANT&&!!window.supabase;
 if(WANT&&!CLOUD){$('#tabs').innerHTML='';$('#top').innerHTML='<h1><span>教練手帳</span></h1>';$('#view').innerHTML='<div class="card empty">連不上網路，請確認網路後把 App 關掉重新打開。</div>'}
 else if(CLOUD){
-  syncText='';S=blank();sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  syncText='';S=blank();sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,lock:async(_n,_t,fn)=>await fn()}});
   render();
-  sb.auth.getSession().then(({data})=>{ME=data.session?.user||null;if(ME)enterApp();else{AUTH='out';render()}});
+  Promise.race([sb.auth.getSession(),new Promise(res=>setTimeout(()=>res({data:{}}),8000))]).then(({data})=>{ME=data?.session?.user||null;if(ME)enterApp();else{AUTH='out';render()}}).catch(()=>{AUTH='out';render()});
   sb.auth.onAuthStateChange((ev,ses)=>{
     if(ev==='SIGNED_IN'&&ses&&(!ME||ME.id!==ses.user.id)){ME=ses.user;setTimeout(enterApp,0)}
     if(ev==='SIGNED_OUT'){ME=null;AUTH='out';S=blank();snap={};try{chan&&sb.removeChannel(chan)}catch(e){};authMsgText='';render()}});
