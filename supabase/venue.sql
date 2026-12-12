@@ -182,3 +182,38 @@ do $$ declare t text; begin
     end;
   end loop;
 end $$;
+
+-- ========== 第 2 段：排課選場館、場館行事曆 ==========
+-- 課程的場館由 App 寫在 data.venueId，這裡自動帶出成欄位
+alter table public.sessions add column if not exists venue_id uuid
+  generated always as (nullif(data->>'venueId', '')::uuid) stored;
+create index if not exists sessions_venue_idx on public.sessions(venue_id, date);
+
+-- 場館行事曆：場館管理者看得到學員姓名；合作教練只看得到時段和教練名字
+-- 只列出跟這間場館有合約（生效中或已終止）的教練的課，教練不能把課掛到沒合作的場館
+-- 課表、筆記、影片一律不回傳
+create or replace function public.venue_calendar(p_venue uuid, p_from text, p_to text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare admin boolean := public.is_venue_admin(p_venue); out jsonb;
+begin
+  if not admin and not exists (select 1 from public.venue_coaches
+      where venue_id = p_venue and coach_id = auth.uid() and status = 'active') then
+    raise exception 'not allowed';
+  end if;
+  select coalesce(jsonb_agg(r order by r.date, r.time), '[]') into out from (
+    select s.id, s.coach_id, vc.coach_name as coach, s.date, s.time,
+           coalesce((s.data->>'dur')::int, 60) as dur,
+           (s.coach_id = auth.uid()) as mine,
+           coalesce((select bool_and(a->>'st' = 'cancel') from jsonb_array_elements(s.data->'attendees') a), false) as cancelled,
+           case when admin then (
+             select coalesce(jsonb_agg(jsonb_build_object('name', coalesce(c.data->>'name', ''), 'st', a->>'st')), '[]')
+               from jsonb_array_elements(s.data->'attendees') a left join public.clients c on c.id = a->>'clientId'
+           ) end as people
+      from public.sessions s
+      join public.venue_coaches vc on vc.venue_id = s.venue_id and vc.coach_id = s.coach_id and vc.status in ('active', 'ended')
+     where s.venue_id = p_venue and s.date between p_from and p_to
+  ) r;
+  return out;
+end $$;
+revoke execute on function public.venue_calendar(uuid, text, text) from public, anon;
+grant execute on function public.venue_calendar(uuid, text, text) to authenticated;
