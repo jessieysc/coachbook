@@ -217,3 +217,73 @@ begin
 end $$;
 revoke execute on function public.venue_calendar(uuid, text, text) from public, anon;
 grant execute on function public.venue_calendar(uuid, text, text) to authenticated;
+
+-- ========== 第 3 段（之一）：教練新增學員時選「場館學員」 ==========
+-- 學員屬於哪間場館由 App 寫在 clients.data.venueId
+alter table public.clients add column if not exists venue_id uuid
+  generated always as (nullif(data->>'venueId', '')::uuid) stored;
+create index if not exists clients_venue_idx on public.clients(venue_id);
+
+-- 行事曆多回傳 kind：venue＝場館學員的課、coach＝教練自己學員的課
+create or replace function public.venue_calendar(p_venue uuid, p_from text, p_to text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare admin boolean := public.is_venue_admin(p_venue); out jsonb;
+begin
+  if not admin and not exists (select 1 from public.venue_coaches
+      where venue_id = p_venue and coach_id = auth.uid() and status = 'active') then
+    raise exception 'not allowed';
+  end if;
+  select coalesce(jsonb_agg(r order by r.date, r.time), '[]') into out from (
+    select s.id, s.coach_id, vc.coach_name as coach, s.date, s.time,
+           coalesce((s.data->>'dur')::int, 60) as dur,
+           (s.coach_id = auth.uid()) as mine,
+           coalesce((select bool_and(a->>'st' = 'cancel') from jsonb_array_elements(s.data->'attendees') a), false) as cancelled,
+           case when exists (select 1 from jsonb_array_elements(s.data->'attendees') a join public.clients c on c.id = a->>'clientId'
+                              where c.venue_id = p_venue) then 'venue' else 'coach' end as kind,
+           case when admin then (
+             select coalesce(jsonb_agg(jsonb_build_object('name', coalesce(c.data->>'name', ''), 'st', a->>'st')), '[]')
+               from jsonb_array_elements(s.data->'attendees') a left join public.clients c on c.id = a->>'clientId'
+           ) end as people
+      from public.sessions s
+      join public.venue_coaches vc on vc.venue_id = s.venue_id and vc.coach_id = s.coach_id and vc.status in ('active', 'ended')
+     where s.venue_id = p_venue and s.date between p_from and p_to
+  ) r;
+  return out;
+end $$;
+
+-- 場館看自己的學員（教練幫場館新增的）和他們的方案、已用堂數
+create or replace function public.venue_students(p_venue uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare out jsonb;
+begin
+  if not public.is_venue_admin(p_venue) then raise exception 'not allowed'; end if;
+  select coalesce(jsonb_agg(r order by r.name), '[]') into out from (
+    select c.id, coalesce(c.data->>'name', '') as name, coalesce(c.data->>'phone', '') as phone,
+           coalesce(vc.coach_name, '') as coach,
+           (select coalesce(jsonb_agg(jsonb_build_object(
+               'id', p.id, 'sessions', (p.data->>'sessions')::int, 'price', (p.data->>'price')::numeric,
+               'expire', coalesce(p.data->>'expire', ''), 'buyDate', coalesce(p.data->>'buyDate', ''),
+               'used', (select count(*) from public.sessions s, jsonb_array_elements(s.data->'attendees') a
+                         where s.coach_id = p.coach_id and a->>'packageId' = p.id and a->>'st' in ('done', 'noshow', 'late'))
+             ) order by p.data->>'buyDate'), '[]') from public.packages p where p.client_id = c.id) as packages
+      from public.clients c
+      join public.venue_coaches vc on vc.venue_id = p_venue and vc.coach_id = c.coach_id
+     where c.venue_id = p_venue
+  ) r;
+  return out;
+end $$;
+
+-- 場館修改場館學員的方案（堂數、價格、期限）
+create or replace function public.venue_set_package(p_pkg text, p_sessions integer, p_price numeric, p_expire text) returns void
+language plpgsql security definer set search_path = public as $$
+declare v uuid;
+begin
+  select c.venue_id into v from public.packages p join public.clients c on c.id = p.client_id where p.id = p_pkg;
+  if v is null or not public.is_venue_admin(v) then raise exception 'not allowed'; end if;
+  if p_sessions < 1 or p_price < 0 then raise exception 'bad values'; end if;
+  update public.packages set data = data || jsonb_build_object('sessions', p_sessions, 'price', p_price, 'expire', coalesce(p_expire, ''))
+   where id = p_pkg;
+end $$;
+
+revoke execute on function public.venue_students(uuid), public.venue_set_package(text, integer, numeric, text) from public, anon;
+grant execute on function public.venue_students(uuid), public.venue_set_package(text, integer, numeric, text) to authenticated;
