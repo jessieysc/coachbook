@@ -322,7 +322,7 @@ function migrate(s){
 
 /* ---------- 儲存 ---------- */
 let S,dbRef=null,writing=false,again=false,tmr=null,syncText='資料存在此裝置',assets=null;
-let VCAL={},CLOUD=false,sb=null,ME=null,AUTH='loading',COACH=null,signed={},LKEY=KEY,VEN=[],HAS_COACH=false;
+let VCAL={},CLOUD=false,sb=null,ME=null,AUTH='loading',COACH=null,signed={},LKEY=KEY,VEN=[],HAS_COACH=false,MEM=[],HAS_CLIENT=false;
 try{S=migrate(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){S=null}
 if(!S)S=blank();
 function localSave(){try{localStorage.setItem(LKEY,JSON.stringify(S))}catch(e){}}
@@ -462,7 +462,10 @@ async function cloudLoad(){
   VEN=(va.data||[]).map(r=>r.venue_id);
   const co=await sb.from('coaches').select('*').eq('id',u).maybeSingle();if(co.error)throw co.error;
   HAS_COACH=!!co.data;
+  const mm=await sb.from('venue_members').select('id,venue_id,name,venues(name,settings,student_code)').eq('user_id',u);MEM=mm.error?[]:(mm.data||[]);
+  if(!co.data){const h=await sb.from('clients').select('id').eq('user_id',u).limit(1);HAS_CLIENT=!!(h.data&&h.data.length)}
   if(VEN.length&&getMode()==='venue')return venueLoad(reads);
+  if(MEM.length&&getMode()==='member')return memberLoad(reads);
   if(co.data){
     const rs=await Promise.all(['clients','client_private','packages','sessions','requests','messages','feed'].map(t=>q(t,'coach_id',u)));
     rs.forEach(r=>{if(r.error)throw r.error});
@@ -476,7 +479,7 @@ async function cloudLoad(){
     COACH=u;
   }else{
     const mine=await q('clients','user_id',u);if(mine.error)throw mine.error;
-    if(!mine.data.length)return VEN.length?venueLoad(reads):'onboard';
+    if(!mine.data.length)return VEN.length?venueLoad(reads):MEM.length?memberLoad(reads):'onboard';
     const c=mine.data[0];COACH=c.coach_id;
     const pub=await sb.rpc('coach_public',{p_client:c.id});if(pub.error)throw pub.error;
     const rs=await Promise.all([q('packages','client_id',c.id),sb.from('sessions').select('*'),q('requests','client_id',c.id),q('messages','client_id',c.id)]);
@@ -504,13 +507,13 @@ async function rpc(fn,args,okMsg){const{data,error}=await sb.rpc(fn,args);if(err
 function busyUI(){const a=document.activeElement;return pushing||!$('#sheet').hidden||(a&&a.matches&&a.matches('input,textarea,select')&&a.closest('#view'))}
 function scheduleReload(ms=900){clearTimeout(reloadTmr);reloadTmr=setTimeout(async()=>{
   if(AUTH!=='ready')return;if(busyUI()){scheduleReload(2500);return}
-  try{const r=await cloudLoad();if(r==='ready'){VCAL={};VSTU=null;render()}}catch(e){console.warn(e);setSync('連線中斷，稍後重試')}},ms)}
+  try{const r=await cloudLoad();if(r==='ready'){VCAL={};VSTU=null;VMEM=null;MCL={};GCC={};render()}}catch(e){console.warn(e);setSync('連線中斷，稍後重試')}},ms)}
 function subscribe(){try{chan&&sb.removeChannel(chan)}catch(e){}
   chan=sb.channel('cb-'+ME.id).on('postgres_changes',{event:'*',schema:'public'},()=>scheduleReload()).subscribe()}
 async function enterApp(){
   AUTH='loading';render();
   try{const r=await cloudLoad();AUTH=r;
-    if(r==='ready'){subscribe();Object.assign(R,{tab:S.role==='venue'?'vcal':S.role==='coach'?'today':'home',cid:null,sid:null,chat:null,vc:null,vcal:null});hist=[];setSync('已連線雲端');
+    if(r==='ready'){subscribe();Object.assign(R,{tab:S.role==='venue'?'vcal':S.role==='member'?'mclass':S.role==='coach'?'today':'home',cid:null,sid:null,chat:null,vc:null,vcal:null,gc:null});hist=[];setSync('已連線雲端');
       const vcode=new URLSearchParams(location.search).get('venue');
       if(vcode&&S.role==='coach'){history.replaceState(null,'',location.pathname);rpc('join_venue',{p_code:vcode},'已加入場館，等場館設定合約後就能簽署')}}}
   catch(e){console.warn(e);
@@ -528,13 +531,15 @@ function vAuth(){
   <form class="f" data-form="auth" novalidate><label>Email<input name="email" type="email" autocomplete="email" inputmode="email" required></label>
   <label>密碼（至少 6 個字元）<input name="pw" type="password" autocomplete="current-password" minlength="6" required></label>
   <button class="btn p" name="mode" value="in">登入</button><button class="btn" name="mode" value="up">註冊新帳號</button>
-  <p class="note" style="margin:0">版本 2026-12-12d</p></form></div>`;
+  <p class="note" style="margin:0">版本 2026-12-12e</p></form></div>`;
 }
 function vOnboard(){
   const code=new URLSearchParams(location.search).get('invite')||'';
   return `<p class="note">登入中：${esc(ME?.email||'')}</p>
   <div class="card" style="padding:16px;margin-bottom:12px"><b style="font-size:19px">我是學員</b><p class="sub" style="margin:4px 0 10px">輸入教練給你的 6 位數邀請碼，就會連到你的教練。</p>
   <form class="row" data-form="claim"><input name="code" value="${esc(code)}" placeholder="邀請碼" autocapitalize="characters" style="flex:1 1 140px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:20px;letter-spacing:3px;text-transform:uppercase"><button class="btn p">加入</button></form></div>
+  <div class="card" style="padding:16px;margin-bottom:12px"><b style="font-size:19px">我是場館的團課學員</b><p class="sub" style="margin:4px 0 10px">輸入場館給你的邀請碼（S 開頭），就能看團課、自己報名。</p>
+  <form class="f" data-form="joinMember" style="gap:8px"><input name="code" placeholder="場館邀請碼" autocapitalize="characters" style="min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:18px;letter-spacing:2px;text-transform:uppercase"><input name="name" placeholder="你的名字" style="min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px"><button class="btn k">加入場館</button></form></div>
   <div class="card" style="padding:16px;margin-bottom:12px"><b style="font-size:19px">我是教練</b><p class="sub" style="margin:4px 0 10px">建立你的教練帳號，開始管理學員和課表。</p>
   <button class="btn k w" data-act="beCoach">建立教練帳號</button>${new URLSearchParams(location.search).get('venue')?'<p class="note" style="margin:8px 0 0">建立教練帳號後，會自動用場館給你的邀請碼加入場館。</p>':''}</div>
   <div class="card" style="padding:16px;margin-bottom:12px"><b style="font-size:19px">場館管理</b><p class="sub" style="margin:4px 0 10px">幫你的場館或工作室建立帳號，邀請教練加入、設定合約和授課費。</p>
@@ -560,8 +565,9 @@ const IC={
   home:'<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
   rec:'<path d="M6 4v16M18 4v16M3 8v8M21 8v8M6 12h12"/>',
   mine:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>'};
-IC.vcoach=IC.report;IC.vcal=IC.today;IC.vstu=IC.clients;IC.vset=IC.settings;
+IC.vcoach=IC.report;IC.mclass=IC.today;IC.mme=IC.mine;IC.vcal=IC.today;IC.vstu=IC.clients;IC.vset=IC.settings;
 function renderTabs(){
+  if(S.role==='member'){$('#tabs').innerHTML='<div>'+[['mclass','團課'],['mme','我的']].map(([k,l])=>`<button data-act="tab" data-t="${k}" class="${R.tab===k?'on':''}"><svg viewBox="0 0 24 24">${IC[k]}</svg>${l}</button>`).join('')+'</div>';return}
   if(S.role==='venue'){$('#tabs').innerHTML='<div>'+[['vcal','行事曆'],['vstu','學員'],['vcoach','教練與合約'],['vset','場館設定']].map(([k,l])=>`<button data-act="tab" data-t="${k}" class="${R.tab===k?'on':''}"><svg viewBox="0 0 24 24">${IC[k]}</svg>${l}</button>`).join('')+'</div>';return}
   const coach=S.role==='coach';
   const t=coach?[['today','今日'],['clients','學員'],['msg','訊息'],['report','報表'],['settings','設定']]:[['home','首頁'],['rec','紀錄'],['msg','訊息'],['mine','我的']];
@@ -571,7 +577,8 @@ function renderTabs(){
 function render(){
   if(CLOUD&&AUTH!=='ready'){$('#tabs').innerHTML='';$('#top').innerHTML=`<h1><span>教練手帳</span><span class="sync" id="sync">${esc(syncText)}</span></h1><div class="kpis"><div><b class="num" style="font-size:30px">${AUTH==='onboard'?'歡迎加入':AUTH==='out'?'請先登入':'載入中…'}</b></div></div>`;
     $('#view').innerHTML=AUTH==='out'?vAuth():AUTH==='onboard'?vOnboard():'<div class="card empty">正在連線…</div>';return}
-  if(S.role==='venue'){renderTabs();renderTop();$('#view').innerHTML=R.vc?vVContract():R.tab==='vset'?vVSet():R.tab==='vcoach'?vVCoaches():R.tab==='vstu'?vVStu():vVCal(S.venue.id,true);const on=$('.strip .on');on&&on.scrollIntoView({inline:'center',block:'nearest'});return}
+  if(S.role==='member'){renderTabs();renderTop();$('#view').innerHTML=R.tab==='mme'?vMMe():vMClass();const on=$('.strip .on');on&&on.scrollIntoView({inline:'center',block:'nearest'});return}
+  if(S.role==='venue'){renderTabs();renderTop();$('#view').innerHTML=R.vc?vVContract():R.tab==='vset'?vVSet():R.gc?vGC():R.tab==='vcoach'?vVCoaches():R.tab==='vstu'?vVStu():vVCal(S.venue.id,true);const on=$('.strip .on');on&&on.scrollIntoView({inline:'center',block:'nearest'});return}
   if(S.role==='client'&&!cl(S.asClient)){S.asClient=S.clients[0]?.id||null;if(!S.asClient)S.role='coach'}
   renderTabs();renderTop();
   const v=$('#view'),c=S.role==='coach';
@@ -590,6 +597,10 @@ function render(){
 function markRead(){const cid=S.role==='coach'?R.chat:S.asClient;if(!cid)return;const w=me();if(unread(cid,w)){S.reads[w][cid]=Date.now();localSave();renderTabs()}}
 function renderTop(){
   const T=today();
+  if(S.role==='member'){const nx=(S.mbook||[]).filter(b=>b.status==='booked'&&b.group_classes&&b.group_classes.date+' '+b.group_classes.time>=T).sort((a,b)=>(a.group_classes.date+a.group_classes.time)<(b.group_classes.date+b.group_classes.time)?-1:1)[0];
+    $('#top').innerHTML=`<h1><span>嗨，${esc(S.mem.name)}</span>${HAS_CLIENT?'<button class="role" data-act="mode" data-m="client">我的教練課</button>':''}</h1>
+    <div class="kpis"><div><b class="num">${mLeft()}</b><span>剩餘團課</span></div><div><b class="num">${nx?fmtD(nx.group_classes.date).replace(/（.）/,'')+' '+esc(nx.group_classes.time):'–'}</b><span>下一堂</span></div></div>
+    <p class="demo"><span id="sync">${esc(syncText)}</span>・${esc(S.mem.venues?.name||'場館')} 團課</p>`;return}
   if(S.role==='venue'){const L=S.vcoaches||[];
     $('#top').innerHTML=`<h1><span>${esc(S.venue.name)}</span>${HAS_COACH?'<button class="role" data-act="mode" data-m="coach">切換到教練</button>':''}</h1>
     <div class="kpis"><div><b class="num">${L.filter(c=>c.status==='active').length}</b><span>合作中教練</span></div><div><b class="num">${L.filter(c=>c.status==='pending').length}</b><span>等待簽署</span></div><div><b class="num">${L.filter(c=>c.status==='draft').length}</b><span>待設定合約</span></div></div>
@@ -602,7 +613,7 @@ function renderTop(){
     <p class="demo"><span id="sync">${esc(syncText)}</span>${S.demo?'・目前是示範資料，可在「設定」清空':''}</p>`;
   }else{
     const c=cl(S.asClient),u=upcoming(c.id)[0];
-    $('#top').innerHTML=`<h1><span>嗨，${esc(c.name)}</span>${CLOUD?'':'<button class="role" data-act="role">回到教練視角</button>'}</h1>
+    $('#top').innerHTML=`<h1><span>嗨，${esc(c.name)}</span>${CLOUD?(MEM.length?'<button class="role" data-act="mode" data-m="member">場館團課</button>':''):'<button class="role" data-act="role">回到教練視角</button>'}</h1>
     <div class="kpis"><div><b class="num">${cLeft(c.id)}</b><span>剩餘堂數</span></div><div><b class="num">${u?fmtD(u.s.date).replace(/（.）/,'')+' '+esc(u.s.time):'–'}</b><span>下一堂</span></div></div>
     <p class="demo">${CLOUD?`<span id="sync">${esc(syncText)}</span>・${esc(S.settings.coach)} 的學員`:`學員視角預覽：正式版學員會用自己的手機登入。<span id="sync" hidden>${esc(syncText)}</span>`}</p>`;
   }
@@ -641,11 +652,12 @@ function vToday(){
   return `${installCard()}${welcome}${vbar}${rq.length?`<h2>待確認的預約 <small>${rq.length} 筆</small></h2><div class="card">${rq.map(r=>`<div class="req"><b>${esc(nm(r.clientId))}</b> 想預約 <b>${fmtD(r.date)} ${esc(r.time)}</b><div class="sub">剩 ${cLeft(r.clientId)} 堂・${fmtT(r.created)} 送出</div><div class="row" style="margin-top:8px"><button class="btn p s" data-act="reqOk" data-id="${r.id}">同意</button><button class="btn s" data-act="reqNo" data-id="${r.id}">婉拒</button></div></div>`).join('')}</div>`:''}
   <div class="seg calseg" style="margin-top:${rq.length?14:0}px"><button data-act="cal" data-v="day" class="${R.cal!=='month'?'on':''}">日</button><button data-act="cal" data-v="month" class="${R.cal==='month'?'on':''}">月</button></div>
   ${R.cal==='month'?monthGrid():`<div class="strip">${strip}</div>`}
-  <h2>${d===T?'今天':fmtD(d)}的課 <small>${list.filter(s=>sState(s)!=='cancel').length} 堂</small></h2>
+  <h2>${d===T?'今天':fmtD(d)}的課 <small>${list.filter(s=>sState(s)!=='cancel').length+Object.values(GCC).flat().filter(g=>g.date===d&&g.status!=='cancel').filter((g,i,a)=>a.findIndex(x=>x.id===g.id)===i).length} 堂</small></h2>
   ${list.length?list.map(s=>{const st=sState(s),n=s.attendees.filter(a=>a.st!=='cancel').length,one=s.attendees.length===1;
     const chip=one?AST[s.attendees[0].st]:st==='cancel'?AST.cancel:st==='done'?AST.done:AST.booked;
     return `<button class="card slot" data-act="sess" data-id="${s.id}"><span class="t num">${esc(s.time)}</span><span><span class="n">${esc(sNames(s))}</span><br><span class="s">${n>1?`<span class="chip grp">${grpLabel(n)}</span> `:''}${esc(s.venue||'未填地點')}${one?'・剩 '+cLeft(s.attendees[0].clientId)+' 堂':''}</span></span><span class="chip ${chip[1]}">${chip[0]}</span></button>`}).join('')
-  :`<div class="card empty">這天還沒有排課</div>`}
+  :gccCards(d)?'':`<div class="card empty">這天還沒有排課</div>`}
+  ${gccCards(d)}
   <h2>需要關心的學員 <small>${al.length} 位</small></h2>
   <div class="card">${al.length?al.map(a=>`<button class="alert ${a.r?'r':''}" data-act="client" data-id="${a.cid}"><i class="dot"></i><span>${esc(a.t)}</span>›</button>`).join(''):'<div class="empty">目前沒有需要提醒的事</div>'}</div>
   <h2>學員動態</h2>
@@ -895,7 +907,8 @@ function vMine(){
   <h2>我的方案</h2><div class="card list">${pkgs(c.id).length?pkgs(c.id).sort((a,b)=>a.buyDate<b.buyDate?1:-1).map(pkgRow).join(''):'<div class="empty">還沒有方案</div>'}</div>
   <h2>身體數據</h2>${bodyTab(c)}
   <h2>健康狀況</h2><div class="card" style="padding:12px 14px">${esc(c.health||'未填寫')}<div style="margin-top:8px"><button class="btn s" data-act="editHealth">補充或更正</button></div></div>
-  ${CLOUD?`<h2>帳號</h2><div class="card f" style="padding:14px"><span class="sub">登入中：${esc(ME?.email||'')}</span><button class="btn" data-act="logout">登出</button></div>`
+  ${CLOUD?`<h2>場館團課</h2>${MEM.length?'<div class="card f" style="padding:14px"><button class="btn k" data-act="mode" data-m="member">看場館團課、報名</button></div>':`<form class="card f" data-form="joinMember" style="padding:14px"><p class="note" style="margin:0">場館給你團課邀請碼（S 開頭）的話，在這裡加入。</p><input type="hidden" name="name" value="${esc(c.name)}"><input name="code" placeholder="場館邀請碼" autocapitalize="characters" style="letter-spacing:2px;text-transform:uppercase"><button class="btn">加入場館團課</button></form>`}
+  <h2>帳號</h2><div class="card f" style="padding:14px"><span class="sub">登入中：${esc(ME?.email||'')}</span><button class="btn" data-act="logout">登出</button></div>`
   :`<h2>預覽其他學員</h2><div class="card f" style="padding:14px"><select id="asc" class="search" style="margin:0">${S.clients.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
   <p class="note" style="margin:0">驗證版用：切換要模擬哪一位學員。</p></div>`}`;
 }
@@ -989,7 +1002,7 @@ async function upVideo(inp){
   e.videos=e.videos||[];e.videos.push(v);save();render();
 }
 const ACT={
-  tab:b=>{hist=[];VCAL={};VSTU=null;Object.assign(R,{tab:b.dataset.t,cid:null,sid:null,chat:null,vc:null,vcal:null});render();scrollTo(0,0)},
+  tab:b=>{hist=[];VCAL={};VSTU=null;VMEM=null;MCL={};Object.assign(R,{tab:b.dataset.t,cid:null,sid:null,chat:null,vc:null,vcal:null,gc:null});render();scrollTo(0,0)},
   role:()=>{if(CLOUD)return;if(S.role==='coach'&&!S.clients.length){toast('先新增學員，才能預覽學員看到的畫面');return}S.role=S.role==='coach'?'client':'coach';if(S.role==='client'&&!S.asClient)S.asClient=S.clients[0]?.id;hist=[];Object.assign(R,{tab:S.role==='coach'?'today':'home',cid:null,sid:null,chat:null});localSave();render();scrollTo(0,0)},
   day:b=>{R.day=b.dataset.d;render()},
   slotCell:b=>{const d=+b.dataset.d,hh=+b.dataset.h,s=slotHours(d);s.has(hh)?s.delete(hh):s.add(hh);setSlotHours(d,s);save();
@@ -1280,6 +1293,14 @@ let VPEND=null;
 function vVSet(){
   return `<h2>場館資料</h2>
   <form class="card f" data-form="vset" style="padding:14px"><label>場館名稱<input name="name" value="${esc(S.venue.name)}"></label><button class="btn p">儲存</button></form>
+  <h2>團課設定</h2>
+  <form class="card f" data-form="vgset" style="padding:14px"><label>學員取消團課的期限（上課前幾小時，超過就扣堂）<input name="ch" type="number" inputmode="numeric" min="0" value="${esc(S.venue.settings?.groupCancelHours??12)}"></label>
+  <label class="row" style="gap:10px;color:var(--ink);font-size:15px"><input type="checkbox" name="cnt" value="1" ${S.venue.settings?.groupCountsInTier?'checked':''} style="width:22px;height:22px;accent-color:var(--brand)">團課堂數也算進教練一對一授課費 % 級距的堂數</label>
+  <p class="note" style="margin:-4px 0 0">團課本身依實到人數付固定金額。勾選後，教練當月上的團課堂數會加進級距的堂數，讓他比較容易達到較高的 %。</p>
+  <button class="btn p">儲存</button></form>
+  <h2>學員邀請碼（團課）</h2>
+  <div class="card f" style="padding:14px"><div class="num" style="font-size:32px;letter-spacing:3px;color:var(--brandD)">${esc(S.venue.student_code||'')}</div>
+  <p class="note" style="margin:0">學員在 App 選「我是場館的團課學員」輸入這組碼。外流的話可以重新產生。</p><button class="btn" data-act="vNewSCode">重新產生學員邀請碼</button></div>
   <h2>教練邀請碼</h2>
   <div class="card f" style="padding:14px"><div class="num" style="font-size:32px;letter-spacing:3px;color:var(--brandD)">${esc(S.venue.coach_code||'')}</div>
   <p class="note" style="margin:0">邀請碼外流的話可以重新產生，舊的就不能用了。已經加入的教練不受影響。</p>
@@ -1384,12 +1405,14 @@ function vVCal(vid,admin){
   if(list.err)return head+`<div class="card empty">${/not allowed/.test(list.err)?'合約生效後才能看場館行事曆':'讀取失敗，請稍後再試'}</div>`;
   const live=x=>!x.cancelled;
   const legend=admin&&ids.length?`<div class="row" style="gap:12px;margin:2px 2px 10px;font-size:13px;color:var(--mute)">${(S.vcoaches||[]).filter(c=>c.status!=='draft'||list.some(x=>x.coach_id===c.coach_id)).map(c=>`<span class="row" style="gap:5px"><i style="width:10px;height:10px;border-radius:3px;background:${col(c.coach_id)}"></i>${esc(c.coach_name)}</span>`).join('')}</div>`:'';
-  const row=x=>{const own=!admin&&x.mine?S.sessions.find(s=>s.id===x.id):null;
+  const row=x=>{if(x.kind==='group'){const can=admin||x.mine;
+      return `<${can?'button data-act="gcOpen" data-id="'+esc(x.id)+'"':'div'} style="${x.cancelled?'opacity:.5':''}"><span class="row" style="gap:10px;flex-wrap:nowrap"><b class="num" style="font-size:20px;min-width:52px">${esc(x.time)}</b><i style="width:4px;align-self:stretch;border-radius:2px;background:${x.coach_id?col(x.coach_id):'var(--line)'}"></i><span><b>${esc(x.title)}</b><br><span class="sub">${esc(x.coach)}・${x.booked}/${x.capacity} 人</span></span></span><span class="chip ${x.cancelled?'mute':'grp'}">${x.cancelled?'已取消':'團課'}</span></${can?'button':'div'}>`}
+    const own=!admin&&x.mine?S.sessions.find(s=>s.id===x.id):null;
     const who=admin?((x.people||[]).filter(p=>p.st!=='cancel').map(p=>p.name).join('、')||(x.people||[]).map(p=>p.name).join('、')):own?sNames(own):x.mine?'你的課':'';
     return `<div style="${x.cancelled?'opacity:.5':''}"><span class="row" style="gap:10px;flex-wrap:nowrap"><b class="num" style="font-size:20px;min-width:52px">${esc(x.time)}</b><i style="width:4px;align-self:stretch;border-radius:2px;background:${col(x.coach_id)}"></i><span><b>${esc(x.coach)}</b>${who?`<br><span class="sub">${esc(who)}${(x.people||[]).length===2?'・一對二':''}</span>`:''}</span></span><span class="chip ${x.cancelled?'mute':x.kind==='venue'?'':'grp'}">${x.cancelled?'已取消':x.kind==='venue'?'場館學員':'教練學員'}</span></div>`};
   const dayList=(dd,title)=>{const L=list.filter(x=>x.date===dd);
     return `${title?`<h2 style="margin-top:14px">${fmtD(dd)}${dd===T?' <small>今天</small>':''}<small>${L.filter(live).length} 堂</small></h2>`:''}${L.length?`<div class="card list">${L.map(row).join('')}</div>`:title?'':'<div class="card empty">這天沒有課</div>'}`};
-  const note=`<p class="note">${admin?'合作教練排課時把地點選成這間場館，就會出現在這裡。':'其他教練只會顯示時段和名字，看不到學員。'}</p>`;
+  const note=`<p class="note">${admin?'合作教練排課時把地點選成這間場館，就會出現在這裡。團課點進去可以看名單、點名。':'其他教練只會顯示時段和名字，看不到學員。'}</p>${admin?'<button class="fab" data-act="gcNew">＋ 排團課</button>':''}`;
   if(mode==='day'){
     const strip=[...Array(17)].map((_,i)=>addD(base,i)).map(x=>{const dt=pd(x),has=list.some(s=>s.date===x&&live(s));
       return `<button data-act="vday" data-d="${x}" class="${x===d?'on':''}"><small>${x===T?'今天':'週'+WK[dt.getDay()]}</small><b class="num">${dt.getDate()}</b><i class="${has?'':'no'}"></i></button>`}).join('');
@@ -1430,7 +1453,7 @@ let VSTU=null,VSTUL=false;
 function vstuGet(){if(VSTU)return VSTU;if(!VSTUL){VSTUL=true;sb.rpc('venue_students',{p_venue:S.venue.id}).then(({data,error})=>{VSTUL=false;VSTU=error?{err:error.message}:data||[];render()})}return null}
 function vVStu(){
   const L=vstuGet();
-  const head=`<h2>場館學員 <small>${L&&!L.err?L.length+' 位':''}</small></h2><p class="note" style="margin-top:-4px">合作教練新增學員時選「${esc(S.venue.name)} 的學員」，就會出現在這裡。你可以修改方案的堂數、價格和期限。</p>`;
+  const head=vMembers()+`<h2 style="margin-top:22px">教練帶的場館學員 <small>${L&&!L.err?L.length+' 位':''}</small></h2><p class="note" style="margin-top:-4px">合作教練新增學員時選「${esc(S.venue.name)} 的學員」，就會出現在這裡。你可以修改方案的堂數、價格和期限。</p>`;
   if(!L)return head+'<div class="card empty">載入中…</div>';
   if(L.err)return head+'<div class="card empty">讀取失敗，請稍後再試</div>';
   if(!L.length)return head+'<div class="card empty">還沒有場館學員</div>';
@@ -1449,6 +1472,161 @@ Object.assign(ACT,{
 Object.assign(F,{
   vpkg:d=>{const ps=+d.get('ps'),pp=+d.get('pp');if(!(ps>=1)||!(pp>=0)){toast('請填正確的堂數和價格');return'keep'}
     closeSheet();sb.rpc('venue_set_package',{p_pkg:d.get('id'),p_sessions:ps,p_price:pp,p_expire:d.get('ex')||''}).then(({error})=>{if(error){toast('沒有成功：'+error.message);return}VSTU=null;toast('已更新方案');render()});return'keep'}
+});
+
+/* ---------- 團課（第 3 段之二） ---------- */
+let VMEM=null,VMEML=false,MCL={},MCLL={},GCC={},GCCL={},GCD={};
+const payFor=(tiers,n)=>{const t=(tiers||[]).find(t=>n>=t.lo&&(t.hi==null||t.hi===''||n<=t.hi));return t?+t.amt:0};
+const payText=tiers=>(tiers||[]).length?tiers.map(t=>`${t.hi==null||t.hi===''?t.lo+' 人以上':t.lo+'–'+t.hi+' 人'} ${money(t.amt)}`).join('・'):'未設定';
+const GST={booked:['已報名',''],done:['到課','done'],noshow:['未到・扣堂','warn'],late:['逾時取消・扣堂','warn'],cancel:['已取消','mute']};
+/* 教練：被指派的團課 */
+function gccCards(d){
+  if(!CLOUD||S.role!=='coach')return'';
+  const T=today(),k=diff(T,d),base=k>=-3&&k<=13?addD(T,-3):addD(d,-3),key=base;
+  if(!GCC[key]){if(!GCCL[key]){GCCL[key]=1;sb.rpc('coach_group_classes',{p_from:base,p_to:addD(base,16)}).then(({data,error})=>{delete GCCL[key];GCC[key]=error?[]:data||[];if(GCC[key].length)render()})}return''}
+  const L=GCC[key].filter(g=>g.date===d);
+  return L.map(g=>{const n=(g.people||[]).length;return `<button class="card slot" data-act="gccOpen" data-id="${esc(g.id)}" style="${g.status==='cancel'?'opacity:.5':''}"><span class="t num">${esc(g.time)}</span><span><span class="n">團課・${esc(g.title)}</span><br><span class="s"><span class="chip grp">${n}/${g.capacity} 人</span> ${esc(g.venue)}</span></span><span class="chip ${g.status==='cancel'?'mute':''}">${g.status==='cancel'?'已取消':'場館團課'}</span></button>`}).join('');
+}
+function rosterSheet(title,sub,people){
+  sheet(`${H(esc(title))}<p class="sub" style="margin:-4px 0 10px">${sub}</p><div class="card list">${(people||[]).length?people.map(p=>`<div><span>${esc(p.name)}</span><span class="chip ${GST[p.st]?.[1]||''}">${GST[p.st]?.[0]||''}</span></div>`).join(''):'<div class="sub">還沒有人報名</div>'}</div>`)}
+/* 場館：團課明細 */
+function gcLoad(id){if(GCD[id]!==undefined)return GCD[id];GCD[id]=null;
+  Promise.all([sb.from('group_classes').select('*').eq('id',id).maybeSingle(),sb.from('group_bookings').select('*,venue_members(name)').eq('class_id',id)]).then(([a,b])=>{GCD[id]=a.error||!a.data?{err:1}:{...a.data,bookings:b.data||[]};render()});return null}
+function vGC(){
+  const g=gcLoad(R.gc),back=`<button class="btn s" data-act="back" style="margin:4px 0 10px">‹ 返回</button>`;
+  if(!g)return back+'<div class="card empty">載入中…</div>';if(g.err)return back+'<div class="card empty">找不到這堂團課</div>';
+  const coach=(S.vcoaches||[]).find(c=>c.coach_id===g.coach_id)?.coach_name||'未指派';
+  const live=g.bookings.filter(b=>['booked','done','noshow'].includes(b.status)),done=g.bookings.filter(b=>b.status==='done').length;
+  const past=new Date()>=at(g.date,g.time),cancel=g.status==='cancel';
+  return back+`<div class="card" style="padding:14px 16px"><div class="row" style="justify-content:space-between"><b style="font-size:20px">${esc(g.title)}</b><span class="chip ${cancel?'mute':'grp'}">${cancel?'已取消':'團課'}</span></div>
+  <p style="margin:6px 0 0"><b class="num" style="font-size:20px">${fmtD(g.date)} ${esc(g.time)}</b><span class="sub">・${g.dur} 分鐘</span></p>
+  <div class="two" style="margin-top:10px"><div><span class="sub">教練</span><br><b>${esc(coach)}</b></div><div><span class="sub">報名／上限</span><br><b class="num" style="font-size:20px">${live.length} / ${g.capacity}</b></div></div>
+  <div style="margin-top:10px"><span class="sub">教練課費（依實到人數）</span><br><span>${payText(g.pay_tiers)}</span></div>
+  ${past&&!cancel?`<div class="row" style="justify-content:space-between;margin-top:10px;background:var(--bg);border-radius:10px;padding:8px 12px"><span>實到 ${done} 人，這堂教練課費</span><b class="num" style="font-size:20px">${money(payFor(g.pay_tiers,done))}</b></div>`:''}</div>
+  <h2>學員名單 <small>${live.length} 人</small></h2>
+  <div class="card list">${g.bookings.length?g.bookings.sort((a,b)=>(a.venue_members?.name||'').localeCompare(b.venue_members?.name||'')).map(b=>`<div><span><b>${esc(b.venue_members?.name||'')}</b><br><span class="chip ${GST[b.status][1]}">${GST[b.status][0]}</span></span>
+    ${!cancel&&['booked','done','noshow'].includes(b.status)?`<span class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn s ${b.status==='done'?'p':''}" data-act="gcMark" data-m="${b.member_id}" data-v="${b.status==='done'?'booked':'done'}">到課</button><button class="btn s ${b.status==='noshow'?'p':''}" data-act="gcMark" data-m="${b.member_id}" data-v="${b.status==='noshow'?'booked':'noshow'}">未到</button></span>`:''}</div>`).join(''):'<div class="sub">還沒有人報名</div>'}</div>
+  <p class="note">上課後在這裡點名。「到課」和「未到」都會扣學員 1 堂團課，教練課費依「到課」人數計算。</p>
+  ${cancel?'':`<div class="f" style="margin-top:12px"><button class="btn" data-act="gcEdit">修改這堂團課</button><button class="btn d" data-act="gcCancel">取消這堂團課</button></div>`}`;
+}
+function gcForm(g){
+  const co=(S.vcoaches||[]).filter(c=>c.status==='active');
+  const tiers=g?.pay_tiers?.length?g.pay_tiers:[{lo:1,hi:5,amt:800},{lo:6,hi:10,amt:1200},{lo:11,hi:null,amt:1500}];
+  sheet(`${H(g?'修改團課':'排團課')}<form class="f" data-form="gc" novalidate><input type="hidden" name="id" value="${esc(g?.id||'')}">
+  <label>課程名稱<input name="title" value="${esc(g?.title||'')}" placeholder="例如：TRX 核心、壺鈴入門"></label>
+  <div class="two"><label>日期<input type="date" name="date" value="${esc(g?.date||R.vday||today())}"></label><label>時間<input type="time" name="time" value="${esc(g?.time||'19:00')}"></label></div>
+  <div class="two"><label>人數上限<input name="cap" type="number" inputmode="numeric" min="1" value="${esc(g?.capacity||10)}"></label><label>長度（分鐘）<input name="dur" type="number" inputmode="numeric" value="${esc(g?.dur||60)}"></label></div>
+  <label>指派教練<select name="coach"><option value="">先不指派</option>${co.map(c=>`<option value="${esc(c.coach_id)}" ${g?.coach_id===c.coach_id?'selected':''}>${esc(c.coach_name)}</option>`).join('')}</select></label>
+  <div><b style="color:var(--ink)">教練課費（依實到人數）</b><p class="note" style="margin:2px 0 8px">實到人數落在哪一級，這堂就付教練那個金額。最後一級上限可留空。</p>
+  <div id="gtiers" style="display:grid;gap:8px">${tiers.map(gtRow).join('')}</div>
+  <button type="button" class="btn s" data-act="gtAdd" style="margin-top:8px">＋ 新增一級</button></div>
+  ${g?'':`<label>每週固定<select name="weeks">${[1,4,8,12].map(n=>`<option value="${n}">${n===1?'只排這一次':'連續 '+n+' 週'}</option>`).join('')}</select></label>`}
+  <button class="btn p">${g?'儲存':'建立團課'}</button></form>`);
+}
+const gtRow=t=>`<div class="tier"><label>人數下限<input name="glo" type="number" inputmode="numeric" value="${esc(t.lo??'')}"></label><label>人數上限<input name="ghi" type="number" inputmode="numeric" placeholder="不限" value="${esc(t.hi??'')}"></label><label>課費<input name="gamt" type="number" inputmode="numeric" value="${esc(t.amt??'')}"></label><button type="button" class="x" data-act="gtDel" aria-label="刪除這一級">×</button></div>`;
+/* 場館：團課學員與方案 */
+function vmemGet(){if(VMEM)return VMEM;if(!VMEML){VMEML=true;sb.rpc('venue_members_list',{p_venue:S.venue.id}).then(({data,error})=>{VMEML=false;VMEM=error?{err:1}:data||[];render()})}return null}
+function vMembers(){
+  const L=vmemGet(),code=S.venue.student_code||'';
+  const head=`<h2>團課學員 <small>${L&&!L.err?L.length+' 位':''}</small></h2>
+  <div class="card row" style="padding:12px 14px;justify-content:space-between;margin-bottom:10px"><span><span class="sub">學員邀請碼</span><br><b class="num" style="font-size:26px;letter-spacing:2px;color:var(--brandD)">${esc(code)}</b></span><button class="btn s" data-act="vmInvite">傳給學員</button></div>`;
+  if(!L)return head+'<div class="card empty">載入中…</div>';if(L.err)return head+'<div class="card empty">讀取失敗</div>';
+  if(!L.length)return head+'<div class="card empty">還沒有團課學員。把邀請碼給學員，學員在 App 輸入後就會出現在這裡。</div>';
+  return head+L.map(m=>{const left=(m.packages||[]).filter(p=>!p.expire||p.expire>=today()).reduce((a,p)=>a+Math.max(0,p.sessions-p.used),0);
+    return `<div class="card" style="padding:12px 14px;margin-bottom:10px"><div class="row" style="justify-content:space-between"><b style="font-size:17px">${esc(m.name)}</b><span class="chip ${left<=2?'warn':''}">剩 ${left} 堂團課</span></div>${m.phone?`<span class="sub">${esc(m.phone)}</span>`:''}
+    <div class="list" style="margin:8px -14px 0;border-top:1px solid var(--line)">${(m.packages||[]).map(p=>`<button data-act="gpEdit" data-m="${esc(m.id)}" data-id="${esc(p.id)}"><span><b>團課 ${p.sessions} 堂・${money(p.price)}</b><br><span class="sub">已用 ${p.used}・${p.expire?'到期 '+esc(p.expire):'不限期'}</span></span>›</button>`).join('')}</div>
+    <button class="btn s" data-act="gpAdd" data-m="${esc(m.id)}" style="margin-top:8px">＋ 新增團課方案</button></div>`}).join('');
+}
+function gpSheet(m,p){
+  sheet(`${H((p?'修改':'新增')+' '+esc(m.name)+' 的團課方案')}<form class="f" data-form="gp"><input type="hidden" name="m" value="${esc(m.id)}"><input type="hidden" name="id" value="${esc(p?.id||'')}">
+  <div class="two"><label>堂數<input name="ps" type="number" inputmode="numeric" min="1" value="${esc(p?.sessions||10)}"></label><label>總價<input name="pp" type="number" inputmode="numeric" min="0" value="${esc(p?.price??'')}"></label></div>
+  <label>有效期限（可不填）<input name="ex" type="date" value="${esc(p?.expire||'')}"></label>${p?`<p class="note" style="margin:0">已用 ${p.used} 堂（含已報名還沒上的）。</p>`:''}<button class="btn p">儲存</button></form>`)}
+/* 學員：團課 */
+async function memberLoad(reads){
+  let mid;try{mid=localStorage.getItem(KEY+'.member.'+ME.id)}catch(e){}
+  const m=MEM.find(x=>x.id===mid)||MEM[0];
+  const rs=await Promise.all([sb.from('group_packages').select('*').eq('member_id',m.id),sb.from('group_bookings').select('*,group_classes(title,date,time,status)').eq('member_id',m.id)]);
+  rs.forEach(r=>{if(r.error)throw r.error});
+  S=blank();S.role='member';S.reads=reads;S.mem=m;S.mpk=rs[0].data||[];S.mbook=rs[1].data||[];MCL={};
+  takeSnap();LKEY=KEY+'.cloud.'+ME.id+'.member';localSave();return'ready';
+}
+const mUsed=p=>(S.mbook||[]).filter(b=>b.package_id===p.id&&['booked','done','noshow','late'].includes(b.status)).length;
+const mLeft=()=>(S.mpk||[]).filter(p=>!p.expire||p.expire>=today()).reduce((a,p)=>a+Math.max(0,p.sessions-mUsed(p)),0);
+const mCH=()=>+(S.mem.venues?.settings?.groupCancelHours??12);
+function mclGet(){const T=today(),k=T;if(MCL[k])return MCL[k];
+  if(!MCLL[k]){MCLL[k]=1;sb.rpc('member_classes',{p_venue:S.mem.venue_id,p_from:T,p_to:addD(T,20)}).then(({data,error})=>{delete MCLL[k];MCL[k]=error?{err:1}:data||[];render()})}return null}
+function vMClass(){
+  const T=today(),d=R.mday||T,L=mclGet();
+  const strip=[...Array(21)].map((_,i)=>addD(T,i)).map(x=>{const dt=pd(x),has=L&&!L.err&&L.some(g=>g.date===x&&g.status==='open');
+    return `<button data-act="mday2" data-d="${x}" class="${x===d?'on':''}"><small>${x===T?'今天':'週'+WK[dt.getDay()]}</small><b class="num">${dt.getDate()}</b><i class="${has?'':'no'}"></i></button>`}).join('');
+  const head=`<div class="strip">${strip}</div><h2>${d===T?'今天':fmtD(d)}的團課</h2>`;
+  if(!L)return head+'<div class="card empty">載入中…</div>';if(L.err)return head+'<div class="card empty">讀取失敗，請稍後再試</div>';
+  const day=L.filter(g=>g.date===d);
+  return head+(day.length?day.map(g=>{const full=g.booked>=g.capacity,started=new Date()>=at(g.date,g.time),cancel=g.status==='cancel';
+    const act=cancel?'<span class="chip mute">已取消</span>':g.mine==='booked'?(started?'<span class="chip">已報名</span>':`<button class="btn s" data-act="mCancel" data-id="${esc(g.id)}">取消報名</button>`)
+      :g.mine&&g.mine!=='cancel'?`<span class="chip ${GST[g.mine][1]}">${GST[g.mine][0]}</span>`:started?'<span class="chip mute">已開始</span>':full?'<span class="chip mute">額滿</span>':`<button class="btn s p" data-act="mBook" data-id="${esc(g.id)}">報名</button>`;
+    return `<div class="card slot" style="${cancel?'opacity:.6':''}"><span class="t num">${esc(g.time)}</span><span><span class="n">${esc(g.title)}</span><br><span class="s">${g.coach?esc(g.coach)+' 教練・':''}${g.booked}/${g.capacity} 人${g.mine==='booked'?'・<b style="color:var(--brandD)">你已報名</b>':''}</span></span>${act}</div>`}).join('')
+    :'<div class="card empty">這天沒有團課</div>')+`<p class="note">名額內報名直接成立。上課前 ${mCH()} 小時內取消會扣 1 堂。</p>`;
+}
+function vMMe(){
+  const up=(S.mbook||[]).filter(b=>b.status==='booked'&&b.group_classes).sort((a,b)=>(a.group_classes.date+a.group_classes.time)<(b.group_classes.date+b.group_classes.time)?-1:1);
+  return `<h2>我報名的團課</h2><div class="card list">${up.length?up.map(b=>`<div><span><b>${fmtD(b.group_classes.date)} ${esc(b.group_classes.time)}</b><br><span class="sub">${esc(b.group_classes.title)}</span></span><span class="chip">已報名</span></div>`).join(''):'<div class="sub">目前沒有報名的團課</div>'}</div>
+  <h2>我的團課方案</h2><div class="card list">${(S.mpk||[]).length?S.mpk.map(p=>{const u=mUsed(p),ex=p.expire&&p.expire<today();return `<div><span><b>團課 ${p.sessions} 堂</b><br><span class="sub">已用 ${u}・${p.expire?'到期 '+esc(p.expire):'不限期'}</span></span><span class="chip ${ex||p.sessions-u<=0?'mute':''}">${ex?'已過期':p.sessions-u<=0?'已用完':'剩 '+(p.sessions-u)+' 堂'}</span></div>`}).join(''):'<div class="sub">還沒有團課方案，請跟場館購買</div>'}</div>
+  <h2>帳號</h2><div class="card f" style="padding:14px"><span class="sub">登入中：${esc(ME?.email||'')}・${esc(S.mem.venues?.name||'')} 團課學員</span>
+  ${HAS_CLIENT?'<button class="btn" data-act="mode" data-m="client">切換到我的教練課</button>':''}<button class="btn" data-act="logout">登出</button></div>`;
+}
+async function mReload(){try{if(await cloudLoad()==='ready')render()}catch(e){console.warn(e)}}
+Object.assign(ACT,{
+  gccOpen:b=>{const g=Object.values(GCC).flat().find(x=>x.id===b.dataset.id);if(g)rosterSheet('團課・'+g.title,`${fmtD(g.date)} ${esc(g.time)}・${esc(g.venue)}・${(g.people||[]).length}/${g.capacity} 人`,g.people)},
+  gcOpen:b=>{const id=b.dataset.id;if(S.role==='venue'){delete GCD[id];go({gc:id})}else{const x=Object.values(VCAL).flat().find(y=>y&&y.id===id);if(x)rosterSheet('團課・'+x.title,`${fmtD(x.date)} ${esc(x.time)}・${x.booked}/${x.capacity} 人`,x.people)}},
+  gcNew:()=>{if(!(S.vcoaches||[]).some(c=>c.status==='active'))toast('還沒有合約生效的教練，可以先排課、之後再指派');gcForm(null)},
+  gcEdit:()=>gcForm(GCD[R.gc]),
+  gcCancel:async()=>{await rpc('venue_cancel_class',{p_class:R.gc},'已取消這堂團課，報名的學員不扣堂');delete GCD[R.gc];VCAL={};render()},
+  gcMark:async b=>{const{error}=await sb.rpc('venue_mark_booking',{p_class:R.gc,p_member:b.dataset.m,p_status:b.dataset.v});if(error){toast('沒有成功：'+error.message);return}delete GCD[R.gc];VMEM=null;render()},
+  gtAdd:()=>{const w=$('#gtiers'),rows=w.querySelectorAll('.tier'),l=rows[rows.length-1],hi=l?.querySelector('[name=ghi]').value;w.insertAdjacentHTML('beforeend',gtRow({lo:hi?+hi+1:'',hi:'',amt:''}))},
+  gtDel:b=>{const w=$('#gtiers');if(w.querySelectorAll('.tier').length<=1){toast('至少要有一級');return}b.closest('.tier').remove()},
+  vmInvite:()=>{const code=S.venue.student_code,link=`${location.origin}${location.pathname}`;
+    sheet(`${H('邀請學員加入團課')}<textarea id="mt" class="search" readonly style="padding:12px;min-height:130px">${esc(`歡迎參加 ${S.venue.name} 的團課！請用手機打開：
+${link}
+註冊後選「我是場館的團課學員」，輸入邀請碼：${code}
+就能看團課時間、自己報名。`)}</textarea><button class="btn p w" data-act="copy">複製邀請訊息</button>`)},
+  gpAdd:b=>{const m=(VMEM||[]).find(x=>x.id===b.dataset.m);if(m)gpSheet(m,null)},
+  gpEdit:b=>{const m=(VMEM||[]).find(x=>x.id===b.dataset.m),p=m?.packages.find(x=>x.id===b.dataset.id);if(p)gpSheet(m,p)},
+  vNewSCode:async()=>{await rpc('venue_set_settings',{p_venue:S.venue.id,p_settings:{},p_new_student_code:true},'已產生新的學員邀請碼')},
+  mday2:b=>{R.mday=b.dataset.d;render()},
+  mBook:async b=>{const{error}=await sb.rpc('book_class',{p_class:b.dataset.id});if(error){toast(error.message);return}toast('報名成功');MCL={};mReload()},
+  mCancel:async b=>{const{data,error}=await sb.rpc('cancel_booking',{p_class:b.dataset.id});if(error){toast(error.message);return}toast(data==='late'?'已取消，超過期限扣 1 堂':'已取消，沒有扣堂');MCL={};mReload()}
+});
+Object.assign(CF,{
+  gcCancel:()=>({t:'確定取消這堂團課嗎？',b:wrapP('已報名的學員都不會扣堂。取消後無法恢復，需要的話請重新排課。'),y:'確定取消團課',n:'先不要',d:1}),
+  vNewSCode:()=>({t:'重新產生學員邀請碼？',b:wrapP('舊的邀請碼會失效，已經加入的學員不受影響。'),y:'確定重新產生',n:'取消'}),
+  mBook:b=>{const g=(Object.values(MCL)[0]||[]).find(x=>x.id===b.dataset.id);if(!g)return null;
+    return{t:'確定報名這堂團課嗎？',b:box(`<b>${fmtD(g.date)} ${esc(g.time)}</b><br><span class="sub">${esc(g.title)}${g.coach?'・'+esc(g.coach)+' 教練':''}・剩 ${mLeft()} 堂團課</span>`)+wrapP(`上課前 ${mCH()} 小時內取消會扣 1 堂。`),y:'確定報名',n:'先不要'}},
+  mCancel:b=>{const g=(Object.values(MCL)[0]||[]).find(x=>x.id===b.dataset.id);if(!g)return null;const free=new Date()<new Date(at(g.date,g.time)-mCH()*36e5);
+    return{t:free?'確定取消報名嗎？':'確定取消嗎？這次會扣 1 堂',b:box(`<b>${fmtD(g.date)} ${esc(g.time)}</b><br><span class="sub">${esc(g.title)}</span>`)+wrapP(free?'在取消期限內，不會扣堂。':`已超過取消期限（上課前 ${mCH()} 小時），取消會扣 1 堂。`),y:free?'確定取消':'確定取消並扣 1 堂',n:'不要取消',d:1}}
+});
+Object.assign(F,{
+  gc:d=>{const glo=d.getAll('glo'),ghi=d.getAll('ghi'),gamt=d.getAll('gamt');
+    const ts=glo.map((x,i)=>({lo:x===''?NaN:+x,hi:ghi[i]===''?null:+ghi[i],amt:gamt[i]===''?NaN:+gamt[i]}));
+    for(let i=0;i<ts.length;i++){const t=ts[i],n=i+1;
+      if(!Number.isInteger(t.lo)||t.lo<1){toast(`第 ${n} 級的人數下限要是 1 以上的整數`);return'keep'}
+      if(t.hi===null&&i<ts.length-1){toast(`只有最後一級的上限可以留空`);return'keep'}
+      if(t.hi!==null&&(!Number.isInteger(t.hi)||t.hi<t.lo)){toast(`第 ${n} 級的上限不能小於下限`);return'keep'}
+      if(!(t.amt>=0)){toast(`第 ${n} 級請填課費`);return'keep'}
+      if(i===0&&t.lo!==1){toast('第 1 級要從 1 人開始');return'keep'}
+      if(i>0&&t.lo!==ts[i-1].hi+1){toast(`第 ${n} 級的下限要接在上一級後面（${ts[i-1].hi+1} 人）`);return'keep'}}
+    const cap=+d.get('cap');if(!(cap>=1)){toast('請填人數上限');return'keep'}
+    if(!d.get('date')||!d.get('time')){toast('請填日期和時間');return'keep'}
+    const id=d.get('id')||null;
+    sb.rpc('venue_save_class',{p_venue:S.venue.id,p_id:id,p_title:(d.get('title')||'').trim()||'團課',p_date:d.get('date'),p_time:d.get('time'),p_dur:+d.get('dur')||60,p_capacity:cap,p_coach:d.get('coach')||null,p_tiers:ts,p_weeks:+d.get('weeks')||1})
+      .then(({error})=>{if(error){toast(/[一-鿿]/.test(error.message)?error.message:'沒有成功：'+error.message);return}
+        closeSheet();toast(id?'已更新團課':'已排團課');VCAL={};if(id)delete GCD[id];R.vday=d.get('date');render()});return'keep'},
+  gp:d=>{const ps=+d.get('ps'),pp=+d.get('pp');if(!(ps>=1)||!(pp>=0)||d.get('pp')===''){toast('請填堂數和總價');return'keep'}
+    sb.rpc('venue_save_gpkg',{p_venue:S.venue.id,p_id:d.get('id')||null,p_member:d.get('m'),p_sessions:ps,p_price:pp,p_expire:d.get('ex')||''}).then(({error})=>{if(error){toast(/[一-鿿]/.test(error.message)?error.message:'沒有成功：'+error.message);return}closeSheet();VMEM=null;toast('已儲存團課方案');render()});return'keep'},
+  vgset:d=>{rpc('venue_set_settings',{p_venue:S.venue.id,p_settings:{groupCancelHours:Math.max(0,+d.get('ch')||0),groupCountsInTier:d.get('cnt')==='1'},p_new_student_code:false},'已儲存');return'keep'},
+  joinMember:d=>{const code=(d.get('code')||'').trim(),name=(d.get('name')||'').trim();if(!code||!name){toast('請輸入邀請碼和你的名字');return'keep'}
+    (async()=>{const{data,error}=await sb.rpc('join_venue_student',{p_code:code,p_name:name,p_phone:''});if(error){toast(/[一-鿿]/.test(error.message)?error.message:'加入失敗：'+error.message);return}
+      closeSheet();toast('已加入場館');setMode('member')})();return'keep'}
 });
 
 const WANT=SB_URL.startsWith('https://')&&canPWA;
