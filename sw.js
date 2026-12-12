@@ -1,5 +1,5 @@
 // 教練手帳：離線快取。頁面優先抓最新版，沒網路時用快取。
-const CACHE = 'coachbook-v9';
+const CACHE = 'coachbook-v10';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
