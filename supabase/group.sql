@@ -344,3 +344,40 @@ do $$ declare t text; begin
     exception when duplicate_object then null; end;
   end loop;
 end $$;
+
+-- ========== 調整：教練每天加開時段、團課課費進報表 ==========
+-- 學員看得到的教練資訊加上每天加開的時段（dayslots）
+create or replace function public.coach_public(p_client text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare cc uuid; s jsonb; busy jsonb; today text;
+begin
+  if not (p_client = any(public.my_client_ids())) then raise exception 'not allowed'; end if;
+  select coach_id into cc from public.clients where id = p_client;
+  select settings into s from public.coaches where id = cc;
+  today := to_char(now() at time zone 'Asia/Taipei', 'YYYY-MM-DD');
+  select coalesce(jsonb_agg(x), '[]') into busy from (
+    select se.date || ' ' || se.time as x from public.sessions se
+     where se.coach_id = cc and se.date >= today
+       and exists (select 1 from jsonb_array_elements(se.data->'attendees') a where a->>'st' <> 'cancel')
+    union
+    select r.data->>'date' || ' ' || (r.data->>'time') from public.requests r
+     where r.coach_id = cc and r.data->>'status' = 'pending'
+    union
+    select g.date || ' ' || g.time from public.group_classes g
+     where g.coach_id = cc and g.date >= today and g.status = 'open'
+  ) t;
+  return jsonb_build_object('coach', s->>'coach', 'slots', s->'slots', 'dayslots', coalesce(s->'dayslots', '{}'::jsonb), 'quiet', s->'quiet', 'busy', busy);
+end $$;
+
+-- 教練的團課：多回傳場館 id 和課費級距，報表才算得出團課課費
+create or replace function public.coach_group_classes(p_from text, p_to text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(r order by r.date, r.time), '[]') from (
+    select g.id, g.venue_id, g.title, g.date, g.time, g.dur, g.capacity, g.status, g.pay_tiers, v.name as venue,
+           (select coalesce(jsonb_agg(jsonb_build_object('name', m.name, 'st', b.status) order by m.name), '[]')
+              from public.group_bookings b join public.venue_members m on m.id = b.member_id
+             where b.class_id = g.id and b.status in ('booked','done','noshow')) as people
+      from public.group_classes g join public.venues v on v.id = g.venue_id
+     where g.coach_id = auth.uid() and g.date between p_from and p_to
+  ) r
+$$;
