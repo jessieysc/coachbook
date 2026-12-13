@@ -101,6 +101,7 @@ h2 small{font-size:13px;color:var(--mute);font-weight:400}
 .mgrid .d{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:18px;font-weight:500;align-self:center}
 .mgrid .tm{display:block;font:600 13px/1.25 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;text-align:center;border-radius:5px;padding:1px 0;background:var(--soft);color:var(--brandD);white-space:nowrap;overflow:hidden}
 .mgrid .tm.m{background:none;color:var(--mute)}
+.mgrid .tm.g{background:#ccfbf1;color:#0f766e}
 .mgrid .more{font-size:11px;color:var(--mute);text-align:center;line-height:1.2}
 .mgrid .sel{background:light-dark(#fff7f1,#231812)}
 .mgrid .we .d{color:var(--mute)}
@@ -522,16 +523,25 @@ async function enterApp(){
 let authMsgText='';
 function authMsg(t){authMsgText=t;const e=$('#authmsg');if(e){e.textContent=t;e.hidden=!t}if(t&&!/中…$/.test(t))toast(t)}
 function authErr(m){return m==='TIMEOUT'?'登入等太久沒有回應。請把其他開著的教練手帳視窗都關掉，再重新打開 App 試一次':/Invalid login/i.test(m)?'Email 或密碼不正確。如果還沒有帳號，請按「註冊新帳號」':/already registered/i.test(m)?'這個 Email 已經註冊過了，請直接登入':/at least 6/i.test(m)?'密碼至少要 6 個字元':/rate limit/i.test(m)?'嘗試太多次，請稍後再試':m}
+let AUTHM='in';
+const pwField=(name,label,ac)=>`<label>${label}<span class="row" style="gap:6px;flex-wrap:nowrap"><input name="${name}" type="password" autocomplete="${ac}" minlength="6" required style="flex:1;min-width:0"><button type="button" class="btn s" data-act="pwShow" aria-label="顯示密碼" style="min-height:46px">顯示</button></span></label>`;
 function vAuth(){
-  const inv=new URLSearchParams(location.search).get('invite');
-  return `${installCard()}<div class="card" style="padding:18px"><b style="font-size:21px">${inv?'教練邀請你加入教練手帳':'登入教練手帳'}</b>
-  <p class="sub" style="margin:4px 0 14px">教練和學員都用 Email 和密碼登入。第一次使用請輸入 Email、設定密碼後按「註冊新帳號」。</p>
-  <p id="authmsg" class="card" style="padding:10px 12px;margin:0 0 12px;border-color:var(--brand);color:var(--brandD);font-size:15px" ${authMsgText?'':'hidden'}>${esc(authMsgText)}</p>
-  <form class="f" data-form="auth" novalidate><label>Email<input name="email" type="email" autocomplete="email" inputmode="email" required></label>
-  <label>密碼（至少 6 個字元）<input name="pw" type="password" autocomplete="current-password" minlength="6" required></label>
-  <button class="btn p" name="mode" value="in">登入</button><button class="btn" name="mode" value="up">註冊新帳號</button>
-  <p class="note" style="margin:0">版本 2026-12-13c</p></form></div>`;
+  const inv=new URLSearchParams(location.search).get('invite'),m=AUTHM;
+  const seg=`<div class="seg" style="margin-bottom:12px"><button data-act="authM" data-m="in" class="${m==='in'?'on':''}">登入</button><button data-act="authM" data-m="up" class="${m==='up'?'on':''}">註冊新帳號</button></div>`;
+  const msg=`<p id="authmsg" class="card" style="padding:10px 12px;margin:0 0 12px;border-color:var(--brand);color:var(--brandD);font-size:15px" ${authMsgText?'':'hidden'}>${esc(authMsgText)}</p>`;
+  const body=m==='forgot'?`<b style="font-size:21px">忘記密碼</b><p class="sub" style="margin:4px 0 14px">輸入註冊時用的 Email，我們會寄一封重設密碼的信給你。</p>${msg}
+    <form class="f" data-form="forgot" novalidate><label>Email<input name="email" type="email" autocomplete="email" inputmode="email" required></label><button class="btn p">寄重設密碼信</button><button type="button" class="btn" data-act="authM" data-m="in">回到登入</button></form>`
+    :`<b style="font-size:21px">${inv?'教練邀請你加入教練手帳':'教練手帳'}</b><p class="sub" style="margin:4px 0 12px">教練、學員和場館都用 Email 和密碼登入。</p>${seg}${msg}
+    <form class="f" data-form="auth" novalidate><input type="hidden" name="mode" value="${m}"><label>Email<input name="email" type="email" autocomplete="email" inputmode="email" required></label>
+    ${pwField('pw',m==='up'?'設定密碼（至少 6 個字元）':'密碼',m==='up'?'new-password':'current-password')}
+    ${m==='up'?pwField('pw2','再輸入一次密碼','new-password'):''}
+    <button class="btn p">${m==='up'?'註冊':'登入'}</button>
+    ${m==='in'?'<button type="button" class="btn" data-act="authM" data-m="forgot" style="border:0;background:none;color:var(--brandD)">忘記密碼？</button>':''}</form>`;
+  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-13d</p></div>`;
 }
+function vReset(){return `<div class="card" style="padding:18px"><b style="font-size:21px">設定新密碼</b><p class="sub" style="margin:4px 0 14px">${esc(ME?.email||'')}</p>
+  <p id="authmsg" class="card" style="padding:10px 12px;margin:0 0 12px;border-color:var(--brand);color:var(--brandD);font-size:15px" ${authMsgText?'':'hidden'}>${esc(authMsgText)}</p>
+  <form class="f" data-form="newpw" novalidate>${pwField('pw','新密碼（至少 6 個字元）','new-password')}${pwField('pw2','再輸入一次','new-password')}<button class="btn p">儲存新密碼並登入</button></form></div>`}
 function vOnboard(){
   const code=new URLSearchParams(location.search).get('invite')||'';
   return `<p class="note">登入中：${esc(ME?.email||'')}</p>
@@ -575,7 +585,7 @@ function renderTabs(){
 }
 function render(){
   if(CLOUD&&AUTH!=='ready'){$('#tabs').innerHTML='';$('#top').innerHTML=`<h1><span>教練手帳</span><span class="sync" id="sync">${esc(syncText)}</span></h1><div class="kpis"><div><b class="num" style="font-size:30px">${AUTH==='onboard'?'歡迎加入':AUTH==='out'?'請先登入':'載入中…'}</b></div></div>`;
-    $('#view').innerHTML=AUTH==='out'?vAuth():AUTH==='onboard'?vOnboard():'<div class="card empty">正在連線…</div>';return}
+    $('#view').innerHTML=AUTH==='out'?vAuth():AUTH==='reset'?vReset():AUTH==='onboard'?vOnboard():'<div class="card empty">正在連線…</div>';return}
   if(S.role==='member'){renderTabs();renderTop();$('#view').innerHTML=R.tab==='mme'?vMMe():vMClass();const on=$('.strip .on');on&&on.scrollIntoView({inline:'center',block:'nearest'});return}
   if(S.role==='venue'){renderTabs();renderTop();$('#view').innerHTML=R.vc?vVContract():R.tab==='vset'?vVSet():R.gc?vGC():R.tab==='vcoach'?vVCoaches():R.tab==='vstu'?vVStu():vVCal(S.venue.id,true);const on=$('.strip .on');on&&on.scrollIntoView({inline:'center',block:'nearest'});return}
   if(S.role==='client'&&!cl(S.asClient)){S.asClient=S.clients[0]?.id||null;if(!S.asClient)S.role='coach'}
@@ -683,7 +693,7 @@ function monthGrid(){
   let cells='';for(let i=0;i<off;i++)cells+='<span></span>';
   for(let d=1;d<=n;d++){const ds=`${R.cm}-${pad(d)}`,dow=(off+d-1)%7,ss=by[ds]||[];
     ss.sort((a,b)=>a.time<b.time?-1:1);
-    const tms=ss.slice(0,ss.length>4?3:4).map(s=>`<span class="tm ${s.grp?'':sState(s)==='done'?'m':''}" ${s.grp?'style="box-shadow:inset 3px 0 0 var(--ink)" title="團課"':''}>${esc(s.time)}${s.grp?'團':''}</span>`).join('')+(ss.length>4?`<span class="more">+${ss.length-3} 堂</span>`:'');
+    const tms=ss.slice(0,ss.length>4?3:4).map(s=>`<span class="tm ${s.grp?'g':sState(s)==='done'?'m':''}" ${s.grp?'title="團課"':''}>${esc(s.time)}</span>`).join('')+(ss.length>4?`<span class="more">+${ss.length-3} 堂</span>`:'');
     cells+=`<button data-act="mday" data-d="${ds}" class="${ds===T?'tdy ':''}${ds===R.day?'sel ':''}${dow===0||dow===6?'we':''}" aria-label="${m}月${d}日，${ss.length} 堂課${ss.length?'：'+ss.map(s=>s.time).join('、'):''}"><span class="d num">${d}</span>${tms}</button>`}
   return `<div class="card mcal"><div class="mhead"><h3>${m}月<small>${y}年</small></h3><div class="nav"><button data-act="cm" data-d="-1" aria-label="上個月">‹</button><button class="tdb" data-act="goToday">今天</button><button data-act="cm" data-d="1" aria-label="下個月">›</button></div></div>
   <div class="wkh">${[...WK].map(w=>`<span>${w}</span>`).join('')}</div><div class="mgrid" id="mgrid">${cells}</div></div>`;
@@ -833,7 +843,6 @@ function vSettings(){
   return `<h2>個人設定</h2>
   <form class="card f" style="padding:14px" data-form="settings">
   <label>稱呼<input name="coach" value="${esc(st.coach)}"></label>
-  <div class="two"><label>預設場地費<input name="fee" type="number" inputmode="numeric" value="${esc(st.fee)}"></label><label>續課方案說明<input name="plans" value="${esc(st.plans)}"></label></div>
   <div class="two"><label>休息時段開始<input name="q0" type="time" value="${esc(st.quiet[0])}"></label><label>休息時段結束<input name="q1" type="time" value="${esc(st.quiet[1])}"></label></div>
   <p class="note" style="margin:0">休息時段內學員的訊息不會推播給你。</p>
   <button class="btn p">儲存設定</button></form>
@@ -1149,9 +1158,10 @@ ACT.cfYes=()=>{const p=cfPending;cfPending=null;closeSheet();if(p)ACT[p.act](p.b
 ACT.cfNo=()=>{cfPending=null;closeSheet()};
 
 const F={
-  auth:(d,sub)=>{const email=(d.get('email')||'').trim(),pw=d.get('pw')||'',up=sub?.value==='up';
+  auth:(d)=>{const email=(d.get('email')||'').trim(),pw=d.get('pw')||'',up=d.get('mode')==='up';
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){authMsg('請輸入正確的 Email，例如 coach@gmail.com');return'keep'}
     if(pw.length<6){authMsg('密碼至少要 6 個字元');return'keep'}
+    if(up&&pw!==(d.get('pw2')||'')){authMsg('兩次輸入的密碼不一樣，請再確認');return'keep'}
     const bs=document.querySelectorAll('form[data-form=auth] button');bs.forEach(b=>b.disabled=true);authMsg(up?'註冊中…':'登入中…');
     (async()=>{let r;
       const tmo=new Promise(res=>setTimeout(()=>res({error:{message:'TIMEOUT'}}),15000));
@@ -1187,7 +1197,7 @@ const F={
     {const cf=clash(d.get('date'),d.get('time'),s.dur||60,s.id);if(cf){toast(`跟 ${cf} 重疊，請換時間`);return'keep'}}
     Object.assign(s,{date:d.get('date'),time:d.get('time'),venue:d.get('venue').trim(),venueId:sv||d.get('vsel')||null,venueFee:+d.get('fee')||0});
     slog(s,`教練修改：${from} → ${fmtD(s.date)} ${s.time}・${s.venue}`);s.attendees.forEach(a=>a.st==='booked'&&sysMsg(a.clientId,`教練把 ${from} 的課改到 ${fmtD(s.date)} ${s.time}（${s.venue}），未扣堂`))},
-  settings:d=>{Object.assign(S.settings,{coach:d.get('coach').trim()||'教練',fee:+d.get('fee')||0,plans:d.get('plans').trim(),quiet:[d.get('q0')||'22:00',d.get('q1')||'08:00']});toast('已儲存')},
+  settings:d=>{Object.assign(S.settings,{coach:d.get('coach').trim()||'教練',quiet:[d.get('q0')||'22:00',d.get('q1')||'08:00']});toast('已儲存')},
   slots:d=>{[0,1,2,3,4,5,6].forEach(i=>S.settings.slots[i]=d.get('d'+i).trim());toast('已儲存可預約時段')},
   health:d=>{const c=cl(S.asClient);c.health=d.get('h').trim();feed(c.id,`${c.name} 更新了健康狀況`);toast('已更新，教練會看到')},
   msg:d=>{const t=d.get('t').trim();if(!t)return'keep';const coach=S.role==='coach',cid=coach?R.chat:S.asClient;
@@ -1502,7 +1512,7 @@ const gDay=d=>gcmGet(d.slice(0,7)).filter(g=>g.date===d);
 function gccCards(d){
   if(!CLOUD||S.role!=='coach')return'';
   const L=gDay(d);
-  return L.map(g=>{const n=(g.people||[]).length;return `<button class="card slot" data-act="gccOpen" data-id="${esc(g.id)}" style="${g.status==='cancel'?'opacity:.5':''}"><span class="t num">${esc(g.time)}</span><span><span class="n">團課・${esc(g.title)}</span><br><span class="s"><span class="chip grp">${n}/${g.capacity} 人</span> ${esc(g.venue)}</span></span><span class="chip ${g.status==='cancel'?'mute':''}">${g.status==='cancel'?'已取消':'場館團課'}</span></button>`}).join('');
+  return L.map(g=>{const n=(g.people||[]).length;return `<button class="card slot" data-act="gccOpen" data-id="${esc(g.id)}" style="background:#f0fdfa;border-color:#99f6e4;${g.status==='cancel'?'opacity:.5':''}"><span class="t num">${esc(g.time)}</span><span><span class="n">${esc(g.title)}</span><br><span class="s"><span class="chip grp">${n}/${g.capacity} 人</span> ${esc(g.venue)}</span></span><span class="chip" style="${g.status==='cancel'?'':'background:#ccfbf1;color:#0f766e'}">${g.status==='cancel'?'已取消':'場館團課'}</span></button>`}).join('');
 }
 function rosterSheet(title,sub,people){
   sheet(`${H(esc(title))}<p class="sub" style="margin:-4px 0 10px">${sub}</p><div class="card list">${(people||[]).length?people.map(p=>`<div><span>${esc(p.name)}</span><span class="chip ${GST[p.st]?.[1]||''}">${GST[p.st]?.[0]||''}</span></div>`).join(''):'<div class="sub">還沒有人報名</div>'}</div>`)}
@@ -1683,11 +1693,12 @@ function placeFields(vid,venue,fee){
 }
 function vHint2(id){return `<p id="vhint" class="note" style="margin:0;${id?'color:var(--brandD)':''}">${id?`合作場館：課程會同步到場館行事曆。場地費填你跟場館說好的金額${lastFee(id)!=null?'（已帶入上次的金額）':''}。場館學員的課不收場地費。`:actVenues().length?'':'到「設定」輸入場館邀請碼，合作場館就會出現在這裡。'}</p>`}
 function daySlots(d){
-  if(d<today())return'';const hs=new Set(((S.settings.dayslots||{})[d]||[]).map(Number));
-  const busy=new Set(S.sessions.filter(s=>s.date===d&&sState(s)!=='cancel').map(s=>+s.time.slice(0,2)));
+  if(d<today())return'';const hs0=((S.settings.dayslots||{})[d]||[]).map(Number);
+  const busy=new Set();S.sessions.filter(s=>s.date===d&&sState(s)!=='cancel').concat(CLOUD?gDay(d).filter(g=>g.status!=='cancel'):[]).forEach(s=>{const a=tmin(s.time),b=a+(+s.dur||60);SG_H.forEach(h=>{if(h*60<b&&a<h*60+60)busy.add(h)})});
+  const hs=new Set(hs0.filter(h=>!busy.has(h)));
   return `<h2>${d===today()?'今天':fmtD(d)}開放學員預約的時段 <small>${hs.size} 個</small></h2>
-  <div class="card" style="padding:12px 14px"><p class="note" style="margin:0 0 6px">點一下開放或關閉。學員改期或申請預約時只能選這些時間；你自己排課不受限制。</p>
-  <div class="chips dsl">${SG_H.map(h=>`<button data-act="dslot" data-h="${h}" class="${hs.has(h)?'on':''}" aria-pressed="${hs.has(h)}" ${busy.has(h)?'title="已經有課"':''}>${pad(h)}:00${busy.has(h)?'・有課':''}</button>`).join('')}</div></div>`;
+  <div class="card" style="padding:12px 14px"><p class="note" style="margin:0 0 6px">點一下開放或關閉。學員改期或申請預約時只能選這些時間；已經有課的時段不會顯示。</p>
+  <div class="chips dsl">${SG_H.filter(h=>!busy.has(h)).map(h=>`<button data-act="dslot" data-h="${h}" class="${hs.has(h)?'on':''}" aria-pressed="${hs.has(h)}">${pad(h)}:00</button>`).join('')}</div></div>`;
 }
 Object.assign(ACT,{
   schedule:b=>{fSchedule(b.dataset.cid||R.cid);pickRender()},
@@ -1839,14 +1850,29 @@ Object.assign(ACT,{
   reqWd:b=>{const r=S.requests.find(x=>x.id===b.dataset.id);if(!r||r.status!=='pending')return;r.status='withdrawn';feed(r.clientId,`${nm(r.clientId)} 取消了 ${fmtD(r.date)} ${r.time} 的預約申請`);save();toast('已取消申請');render()}
 });
 CF.reqWd=b=>{const r=S.requests.find(x=>x.id===b.dataset.id);return r?{t:'確定取消這筆預約申請嗎？',b:box(`<b>${fmtD(r.date)} ${esc(r.time)}</b>`),y:'確定取消',n:'先不要',d:1}:null};
+Object.assign(ACT,{
+  authM:b=>{AUTHM=b.dataset.m;authMsgText='';render()},
+  pwShow:b=>{const i=b.parentNode.querySelector('input');const on=i.type==='password';i.type=on?'text':'password';b.textContent=on?'隱藏':'顯示';b.setAttribute('aria-label',on?'隱藏密碼':'顯示密碼')}
+});
+Object.assign(F,{
+  forgot:d=>{const email=(d.get('email')||'').trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){authMsg('請輸入正確的 Email');return'keep'}
+    authMsg('寄送中…');sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname}).then(({error})=>{
+      authMsg(error?(/rate|seconds/i.test(error.message)?'寄太多次了，請過幾分鐘再試':'寄送失敗：'+error.message):'如果這個 Email 有註冊過，幾分鐘內會收到重設密碼的信。請點信裡的連結回到這裡設定新密碼（也看一下垃圾信件匣）。')});return'keep'},
+  newpw:d=>{const pw=d.get('pw')||'';if(pw.length<6){authMsg('密碼至少要 6 個字元');return'keep'}if(pw!==(d.get('pw2')||'')){authMsg('兩次輸入的密碼不一樣');return'keep'}
+    authMsg('儲存中…');sb.auth.updateUser({password:pw}).then(({error})=>{if(error){authMsg('沒有成功：'+error.message);return}
+      history.replaceState(null,'',location.pathname);authMsgText='';toast('已更新密碼');AUTH='loading';enterApp()});return'keep'}
+});
 const WANT=SB_URL.startsWith('https://')&&canPWA;
 CLOUD=WANT&&!!window.supabase;
 if(WANT&&!CLOUD){$('#tabs').innerHTML='';$('#top').innerHTML='<h1><span>教練手帳</span></h1>';$('#view').innerHTML='<div class="card empty">連不上網路，請確認網路後把 App 關掉重新打開。</div>'}
 else if(CLOUD){
   syncText='';S=blank();sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,lock:async(_n,_t,fn)=>await fn()}});
   render();
-  Promise.race([sb.auth.getSession(),new Promise(res=>setTimeout(()=>res({data:{}}),8000))]).then(({data})=>{ME=data?.session?.user||null;if(ME)enterApp();else{AUTH='out';render()}}).catch(()=>{AUTH='out';render()});
+  const RECOV=/type=recovery/.test(location.hash);
+  Promise.race([sb.auth.getSession(),new Promise(res=>setTimeout(()=>res({data:{}}),8000))]).then(({data})=>{ME=data?.session?.user||null;if(ME&&(RECOV||AUTH==='reset')){AUTH='reset';render()}else if(ME)enterApp();else{AUTH='out';render()}}).catch(()=>{AUTH='out';render()});
   sb.auth.onAuthStateChange((ev,ses)=>{
+    if(ev==='PASSWORD_RECOVERY'&&ses){ME=ses.user;AUTH='reset';authMsgText='';render();return}
+    if(ev==='SIGNED_IN'&&ses&&RECOV){ME=ses.user;if(AUTH!=='ready'){AUTH='reset';render()}return}
     if(ev==='SIGNED_IN'&&ses&&(!ME||ME.id!==ses.user.id)){ME=ses.user;setTimeout(enterApp,0)}
     if(ev==='SIGNED_OUT'){ME=null;AUTH='out';S=blank();snap={};try{chan&&sb.removeChannel(chan)}catch(e){};authMsgText='';render()}});
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&AUTH==='ready')scheduleReload(200)});
