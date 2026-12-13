@@ -52,20 +52,25 @@ async function sendPush(sub, payload, cfg, subject) {
 }
 
 const SUBJECT = 'mailto:noreply@coachbook.app';
-const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+const secretKey = (() => { try { const o = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}'); return o.default || Object.values(o)[0]; } catch (_) { return null; } })()
+  || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+const db = createClient(Deno.env.get('SUPABASE_URL')!, secretKey!, { auth: { persistSession: false } });
 
 async function config() {
   let { data } = await db.from('push_config').select('*').eq('id', 1).maybeSingle();
   if (!data) {
     const k = await makeVapidKeys();
-    await db.from('push_config').upsert({ id: 1, public_key: k.publicKey, private_jwk: k.privateJwk }, { onConflict: 'id', ignoreDuplicates: true });
+    const up = await db.from('push_config').upsert({ id: 1, public_key: k.publicKey, private_jwk: k.privateJwk }, { onConflict: 'id', ignoreDuplicates: true });
+    if (up.error) throw new Error('push_config: ' + up.error.message);
     ({ data } = await db.from('push_config').select('*').eq('id', 1).maybeSingle());
+    if (!data) throw new Error('push_config still empty');
   }
   return { publicKey: data.public_key, privateJwk: data.private_jwk };
 }
 
 Deno.serve(async () => {
-  const cfg = await config();
+  let cfg;
+  try { cfg = await config(); } catch (e) { return new Response(JSON.stringify({ ok: false, error: String(e) }), { status: 500, headers: { 'Content-Type': 'application/json' } }); }
   await db.rpc('push_enqueue_reminders');
   const { data: due } = await db.from('push_queue').select('*').is('sent_at', null).lte('not_before', new Date().toISOString()).order('id').limit(200);
   let sent = 0, gone = 0;
