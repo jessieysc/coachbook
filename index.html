@@ -518,6 +518,8 @@ async function enterApp(){
   AUTH='loading';render();
   try{const r=await cloudLoad();AUTH=r;
     if(r==='ready'){subscribe();Object.assign(R,{tab:S.role==='venue'?'vcal':S.role==='member'?'mclass':S.role==='coach'?'today':'home',cid:null,sid:null,chat:null,vc:null,vcal:null,gc:null});hist=[];setSync('已連線雲端');
+      const go=new URLSearchParams(location.search).get('go');if(go){history.replaceState(null,'',location.pathname);R.tab=go;render()}
+      pushSync();
       const vcode=new URLSearchParams(location.search).get('venue');
       if(vcode&&S.role==='coach'){history.replaceState(null,'',location.pathname);rpc('join_venue',{p_code:vcode},'已加入場館，等場館設定合約後就能簽署')}}}
   catch(e){console.warn(e);
@@ -541,7 +543,7 @@ function vAuth(){
     ${m==='up'?pwField('pw2','再輸入一次密碼','new-password'):''}
     <button class="btn p">${m==='up'?'註冊':'登入'}</button>
     ${m==='in'?'<button type="button" class="btn" data-act="authM" data-m="forgot" style="border:0;background:none;color:var(--brandD)">忘記密碼？</button>':''}</form>`;
-  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-13e</p></div>`;
+  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-13f</p></div>`;
 }
 function vReset(){return `<div class="card" style="padding:18px"><b style="font-size:21px">設定新密碼</b><p class="sub" style="margin:4px 0 14px">${esc(ME?.email||'')}</p>
   <p id="authmsg" class="card" style="padding:10px 12px;margin:0 0 12px;border-color:var(--brand);color:var(--brandD);font-size:15px" ${authMsgText?'':'hidden'}>${esc(authMsgText)}</p>
@@ -858,6 +860,7 @@ function vSettings(){
   <div class="two"><label>休息時段開始<input name="q0" type="time" value="${esc(st.quiet[0])}"></label><label>休息時段結束<input name="q1" type="time" value="${esc(st.quiet[1])}"></label></div>
   <p class="note" style="margin:0">休息時段內學員的訊息不會推播給你。</p>
   <button class="btn p">儲存設定</button></form>
+  ${CLOUD?pushCard():''}
   ${CLOUD?vCoachVenues():''}
   <h2>我的動作選單 <small>${S.exLib.length} 個動作</small></h2>
   <div class="card" style="padding:14px"><p class="note" style="margin:0 0 10px">上課記錄課表時，從這裡點一下就能加入動作。</p><button class="btn w" data-act="manageLib">管理我的動作選單</button></div>
@@ -931,6 +934,7 @@ function vMine(){
   ${c.kind==='group'?`<h2>組員</h2><div class="card list">${(c.members||[]).map(m=>`<div><span>${esc(m.name)}${m.id===S.meMember?'（你）':''}</span></div>`).join('')}</div><p class="note">健康狀況請直接告訴教練，由教練更新。</p>`
   :`<h2>健康狀況</h2><div class="card" style="padding:12px 14px">${esc(c.health||'未填寫')}<div style="margin-top:8px"><button class="btn s" data-act="editHealth">補充或更正</button></div></div>`}
   ${CLOUD?`<h2>場館團課</h2>${MEM.length?'<div class="card f" style="padding:14px"><button class="btn k" data-act="mode" data-m="member">看場館團課、報名</button></div>':`<form class="card f" data-form="joinMember" style="padding:14px"><p class="note" style="margin:0">場館給你團課邀請碼（S 開頭）的話，在這裡加入。</p><input type="hidden" name="name" value="${esc(c.name)}"><input name="code" placeholder="場館邀請碼" autocapitalize="characters" style="letter-spacing:2px;text-transform:uppercase"><button class="btn">加入場館團課</button></form>`}
+  ${pushCard()}
   <h2>帳號</h2><div class="card f" style="padding:14px"><span class="sub">登入中：${esc(ME?.email||'')}</span><button class="btn" data-act="logout">登出</button></div>`
   :`<h2>預覽其他學員</h2><div class="card f" style="padding:14px"><select id="asc" class="search" style="margin:0">${S.clients.map(x=>`<option value="${x.id}" ${x.id===c.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
   <p class="note" style="margin:0">驗證版用：切換要模擬哪一位學員。</p></div>`}`;
@@ -1361,6 +1365,7 @@ function vVSet(){
   <div class="card f" style="padding:14px"><div class="num" style="font-size:32px;letter-spacing:3px;color:var(--brandD)">${esc(S.venue.coach_code||'')}</div>
   <p class="note" style="margin:0">邀請碼外流的話可以重新產生，舊的就不能用了。已經加入的教練不受影響。</p>
   <button class="btn" data-act="vNewCode">重新產生邀請碼</button></div>
+  ${pushCard()}
   <h2>帳號</h2><div class="card f" style="padding:14px"><span class="sub">登入中：${esc(ME?.email||'')}</span>
   ${HAS_COACH?'<button class="btn" data-act="mode" data-m="coach">切換到教練</button>':''}
   <button class="btn" data-act="logout">登出</button></div>`;
@@ -1643,6 +1648,7 @@ function vMMe(){
   return `<h2>我報名的團課</h2><div class="card list">${up.length?up.map(b=>`<div><span><b>${fmtD(b.group_classes.date)} ${esc(b.group_classes.time)}</b><br><span class="sub">${esc(b.group_classes.title)}</span></span><span class="chip">已報名</span></div>`).join(''):'<div class="sub">目前沒有報名的團課</div>'}</div>
   <h2>我的團課方案</h2><div class="card list">${(S.mpk||[]).length?S.mpk.map(mPkgRow).join(''):'<div class="sub">還沒有團課方案，可以在下面申請購買</div>'}</div>
   ${mBuy()}
+  ${pushCard()}
   <h2>帳號</h2><div class="card f" style="padding:14px"><span class="sub">登入中：${esc(ME?.email||'')}・${esc(S.mem.venues?.name||'')} 團課學員</span>
   ${HAS_CLIENT?'<button class="btn" data-act="mode" data-m="client">切換到我的教練課</button>':''}<button class="btn" data-act="logout">登出</button></div>`;
 }
@@ -1925,6 +1931,30 @@ Object.assign(ACT,{
   grpNo:b=>{const s=S.sessions.find(x=>x.id===b.dataset.id),c=cl(S.asClient),a=s?.attendees.find(x=>x.clientId===c.id);if(!a?.req)return;
     const mine=a.req.by[0]===S.meMember;delete a.req;slog(s,mine?`${S.meName} 撤回申請`:`${S.meName} 不同意`);feed(c.id,mine?`${S.meName} 撤回了取消／改期的申請`:`${S.meName} 不同意取消／改期，課程照常`);save();toast(mine?'已撤回':'已回覆不同意，課程照常');render()},
   swC:()=>{const o=MYC.find(x=>x.id!==S.asClient);if(!o)return;try{localStorage.setItem(KEY+'.client.'+ME.id,o.id)}catch(e){}enterApp()}
+});
+/* ---------- 推播通知 ---------- */
+let PUSHST=null;
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent);
+const u8=b=>{const s=atob(b.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((b.length+3)%4));return Uint8Array.from(s,c=>c.charCodeAt(0))};
+async function pushCheck(){try{if(!pushOK()){PUSHST='no';return}if(Notification.permission==='denied'){PUSHST='denied';return}
+  const r=await navigator.serviceWorker.getRegistration();const sub=r&&await r.pushManager.getSubscription();PUSHST=sub?'on':'off'}catch(e){PUSHST='off'}}
+async function pushSync(){await pushCheck();if(PUSHST==='on'&&Notification.permission==='granted'){try{const r=await navigator.serviceWorker.getRegistration(),j=(await r.pushManager.getSubscription()).toJSON();
+  await sb.rpc('push_subscribe',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth})}catch(e){}}}
+function pushCard(){if(PUSHST===null){pushCheck().then(()=>render());return''}
+  const t=PUSHST==='on'?`<b>已開啟通知</b><p class="note" style="margin:0">訊息、預約、上課前 2 小時提醒會推到這支手機。</p><button class="btn" data-act="pushOff">關閉這支手機的通知</button>`
+    :PUSHST==='denied'?`<b>通知被關掉了</b><p class="note" style="margin:0">請到手機的「設定 › 通知」找到教練手帳，打開允許通知。</p>`
+    :PUSHST==='no'?`<b>這裡還不能開通知</b><p class="note" style="margin:0">${isIOS()?'iPhone 要先用 Safari 的「分享 › 加入主畫面」，再從主畫面的圖示打開 App，才能開啟通知（iOS 16.4 以上）。':'請用手機的 Chrome 打開，或先把 App 加到主畫面。'}</p>`
+    :`<b>開啟通知</b><p class="note" style="margin:0">有新訊息、預約被確認、快上課了，手機會跳通知。</p><button class="btn p" data-act="pushOn">開啟通知</button>`;
+  return `<h2>通知</h2><div class="card f" style="padding:14px">${t}</div>`}
+Object.assign(ACT,{
+  pushOn:async b=>{b.disabled=true;try{const p=await Notification.requestPermission();if(p!=='granted'){toast('沒有允許通知');await pushCheck();render();return}
+    const{data:key,error}=await sb.rpc('push_public_key');if(error||!key){toast('通知服務還在準備中，請過幾分鐘再試');b.disabled=false;return}
+    const r=await navigator.serviceWorker.ready,sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(key)}),j=sub.toJSON();
+    const{error:e2}=await sb.rpc('push_subscribe',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});if(e2)throw e2;
+    PUSHST='on';toast('已開啟通知');render()}catch(e){toast('開啟失敗：'+(e.message||e));b.disabled=false}},
+  pushOff:async()=>{try{const r=await navigator.serviceWorker.getRegistration(),sub=r&&await r.pushManager.getSubscription();if(sub){await sb.rpc('push_unsubscribe',{p_endpoint:sub.endpoint});await sub.unsubscribe()}}catch(e){}
+    PUSHST='off';toast('已關閉這支手機的通知');render()}
 });
 const WANT=SB_URL.startsWith('https://')&&canPWA;
 CLOUD=WANT&&!!window.supabase;
