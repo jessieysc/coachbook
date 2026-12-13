@@ -524,7 +524,7 @@ function vAuth(){
   <form class="f" data-form="auth" novalidate><label>Email<input name="email" type="email" autocomplete="email" inputmode="email" required></label>
   <label>密碼（至少 6 個字元）<input name="pw" type="password" autocomplete="current-password" minlength="6" required></label>
   <button class="btn p" name="mode" value="in">登入</button><button class="btn" name="mode" value="up">註冊新帳號</button>
-  <p class="note" style="margin:0">版本 2026-12-13a</p></form></div>`;
+  <p class="note" style="margin:0">版本 2026-12-13b</p></form></div>`;
 }
 function vOnboard(){
   const code=new URLSearchParams(location.search).get('invite')||'';
@@ -1707,26 +1707,31 @@ function month(ym){
 function vReport(){
   const ym=R.ym,[y,m]=ym.split('-').map(Number),r=month(ym);
   const pre=S.packages.filter(p=>!expired(p)&&!cl(p.clientId)?.venueId).reduce((a,p)=>a+Math.max(0,pLeft(p))*p.price/p.sessions,0);
-  const k=(t,v,sub,act)=>`<${act?`button data-act="${act}" style="text-align:left;width:100%;font:inherit;color:inherit"`:'div'} class="card" style="padding:12px 14px;${act?'border-color:var(--brand)':''}"><span class="sub">${t}${act?' ›':''}</span><b class="num" style="display:block;font-size:30px;line-height:1.1">${v}</b>${sub?`<span class="sub">${sub}</span>`:''}</${act?'button':'div'}>`;
-  const rows=Object.entries(r.per).map(([id,p])=>({id,...p,net:p.got-p.fee})).sort((a,b)=>b.net-a.net),top=Math.max(1,...rows.map(x=>x.net),...r.groups.map(g=>g.pay));
-  const vens=Object.entries(r.ven);
+  const own=Math.max(0,r.ownRev-r.fee),parts=[[own,'#ea580c','自己學員'],[r.venPay,'#2563eb','場館授課費'],[r.grpPay,'#0f766e','團課']],tot=parts.reduce((a,x)=>a+x[0],0),C=527.8;
+  let off=0;const arcs=tot?parts.filter(x=>x[0]>0).map(([v,c])=>{const L=Math.max(0,v/tot*C-(parts.filter(x=>x[0]>0).length>1?2:0)),o=off;off+=v/tot*C;return `<circle cx="110" cy="110" r="84" fill="none" stroke="${c}" stroke-width="30" stroke-dasharray="${L} ${C}" stroke-dashoffset="${-o}" transform="rotate(-90 110 110)"></circle>`}).join(''):'';
+  const rows=Object.entries(r.per).map(([id,p])=>({id,name:nm(id),net:p.got-p.fee,fee:p.fee,c:p.vid?'#2563eb':'#ea580c'})).concat(r.groups.map(g=>({id:'',name:'團課・'+g.title,net:g.pay,fee:0,c:'#0f766e'}))).sort((a,b)=>b.net-a.net);
+  const mx=Math.max(1,...rows.map(x=>Math.max(0,x.net)+x.fee));
+  const vl=Object.values(r.ven).filter(v=>v.cnt||v.gcnt);
   return `<div class="row" style="justify-content:space-between;margin:4px 0 10px"><button class="btn" data-act="ym" data-d="-1" aria-label="上個月">‹</button><b style="font-size:20px">${y} 年 ${m} 月</b><button class="btn" data-act="ym" data-d="1" aria-label="下個月">›</button></div>
-  <div class="card" style="padding:16px;background:var(--ink);color:var(--bg);border:0"><span style="opacity:.8;font-size:14px">本月淨收入</span><b class="num" style="display:block;font-size:52px;line-height:1;color:var(--brand)">${money(r.net)}</b>
-  <span style="opacity:.8;font-size:13px">自己學員 ${money(r.ownRev)} − 場地費 ${money(r.fee)}${r.venPay?` ＋ 場館授課費 ${money(r.venPay)}`:''}${r.grpPay?` ＋ 團課 ${money(r.grpPay)}`:''}</span></div>
-  <div class="two" style="margin-top:8px">${k('已扣堂數',r.items.length,`共 ${r.sess} 堂課，點開看明細`,'chList')}${k('自己學員認列',money(r.ownRev),'每堂單價 × 扣堂數')}${k('付給場館的場地費',money(r.fee),'自己學員的課')}${k('場館授課費',money(r.venPay),'場館學員課費 × 級距 %')}${r.grpPay||r.groups.length?k('團課課費',money(r.grpPay),`${r.groups.length} 堂，依實到人數`):''}${k('本月售出方案',money(r.sold),'自己收的錢')}</div>
-  <div style="margin-top:8px">${k('學員已付款、還沒上的課',money(pre),'只算你自己收費的學員')}</div>
-  ${vens.length?`<h2>合作場館</h2>${vens.map(([vid,v])=>`<div class="card" style="padding:12px 14px;margin-bottom:8px"><div class="row" style="justify-content:space-between"><b>${esc(v.name)}</b><span class="chip">級距 ${v.pct}%</span></div>
-    <div class="sub" style="margin-top:4px">場館學員 ${v.cnt} 堂${v.gcnt?`・團課 ${v.gcnt} 堂${v.tierN>v.cnt?'（算進級距）':''}`:''}・級距依 ${v.tierN} 堂</div>
-    <div class="row" style="justify-content:space-between;margin-top:6px"><span>場館學員課費 ${money(v.rev)} × ${v.pct}%</span><b class="num" style="font-size:20px">${money(v.pay)}</b></div>
-    ${v.gpay?`<div class="row" style="justify-content:space-between"><span>團課課費</span><b class="num" style="font-size:20px">${money(v.gpay)}</b></div>`:''}</div>`).join('')}`:''}
+  <div class="card" style="padding:18px;display:flex;flex-direction:column;align-items:center;gap:12px">
+   <svg width="220" height="220" viewBox="0 0 220 220" role="img" aria-label="本月收入組成"><circle cx="110" cy="110" r="84" fill="none" stroke="#f1ece7" stroke-width="30"></circle>${arcs}
+   <text x="110" y="100" text-anchor="middle" font-size="13" fill="#6b625a">本月淨收入</text><text x="110" y="132" text-anchor="middle" font-size="34" font-weight="700" font-family="Barlow Condensed, sans-serif" fill="#17130f">${money(r.net)}</text></svg>
+   <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;text-align:center;font-size:13px">${parts.map(([v,c,l])=>`<div><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c}"></i> ${l}<br><b class="num" style="font-size:19px">${money(v)}</b></div>`).join('')}</div>
+   ${r.fee?`<p class="sub" style="margin:0">已扣掉付給場館的場地費 ${money(r.fee)}</p>`:''}
+   ${vl.length?`<div class="row" style="gap:6px;justify-content:center">${vl.map(v=>`<span class="chip">${esc(v.name)} 級距 ${v.pct}%</span>`).join('')}</div>`:''}</div>
+  <div class="two" style="margin-top:10px"><button data-act="chList" class="card" style="text-align:left;padding:12px 14px;border:2px solid var(--brand);font:inherit;color:inherit"><span class="sub">已扣堂數 ›</span><b class="num" style="display:block;font-size:34px;line-height:1">${r.items.length}</b></button>
+   <div class="card" style="padding:12px 14px"><span class="sub">已付款未上</span><b class="num" style="display:block;font-size:34px;line-height:1">${money(pre)}</b></div></div>
   <h2>各學員貢獻</h2>
-  <div class="card list">${rows.length||r.groups.length?rows.map(p=>`<div style="display:block"><div class="row" style="justify-content:space-between"><b>${esc(nm(p.id))}${p.vid?` <span class="chip" style="font-size:12px">${esc(r.ven[p.vid].name)}</span>`:''}</b><span class="num" style="font-size:18px">${money(p.net)}・${p.n} 堂</span></div>
-    <div class="sub">${p.vid?`場館收費・你領授課費 ${r.ven[p.vid].pct}%`:`你收 ${money(p.got)} − 付場館 ${money(p.fee)}`}</div><div class="bar"><i style="width:${Math.max(0,p.net)/top*100}%"></i></div></div>`).join('')
-    +r.groups.map(g=>`<div style="display:block"><div class="row" style="justify-content:space-between"><b>團課・${esc(g.title)} <span class="chip" style="font-size:12px">${esc(g.venue)}</span></b><span class="num" style="font-size:18px">${money(g.pay)}</span></div><div class="sub">${fmtD(g.date)} ${esc(g.time)}・實到 ${g.n} 人・場館付</div><div class="bar"><i style="width:${g.pay/top*100}%"></i></div></div>`).join('')
-    :'<div class="empty">這個月還沒有扣堂紀錄</div>'}</div>`;
+  <div class="card" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+   <div class="row" style="gap:12px;font-size:12px;color:var(--mute)"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#ea580c"></i> 自己收費</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#2563eb"></i> 場館授課費</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#d6cfc7"></i> 場地費</span></div>
+   ${rows.length?rows.map(x=>`<${x.id?`button data-act="chList" data-c="${esc(x.id)}"`:'div'} style="display:grid;grid-template-columns:74px minmax(0,1fr) 64px;gap:8px;align-items:center;border:0;background:none;padding:2px 0;font:inherit;color:inherit;text-align:left;width:100%">
+     <span style="font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name)}</span>
+     <span style="display:flex;height:16px;border-radius:6px;overflow:hidden;background:var(--bg)"><i style="width:${Math.max(0,x.net)/mx*100}%;background:${x.c}"></i><i style="width:${x.fee/mx*100}%;background:#d6cfc7"></i></span>
+     <b class="num" style="font-size:17px;text-align:right">${money(x.net)}</b></${x.id?'button':'div'}>`).join(''):'<div class="sub">這個月還沒有扣堂紀錄</div>'}
+   ${rows.length?'<p class="sub" style="margin:0">點學員看明細</p>':''}</div>`;
 }
-ACT.chList=()=>{const r=month(R.ym),L=r.items.slice().sort((a,b)=>key(a.s)<key(b.s)?-1:1);
-  sheet(`${H(`${+R.ym.slice(5)} 月扣堂明細・${L.length} 堂`)}<div class="card list" style="max-height:62vh;overflow:auto">${L.length?L.map(it=>{const v=it.vid&&r.ven[it.vid];
+ACT.chList=b=>{const r=month(R.ym),fc=b?.dataset?.c,L=r.items.filter(it=>!fc||it.a.clientId===fc).sort((a,b)=>key(a.s)<key(b.s)?-1:1);
+  sheet(`${H(`${fc?esc(nm(fc))+' ':''}${+R.ym.slice(5)} 月扣堂明細・${L.length} 堂`)}<div class="card list" style="max-height:62vh;overflow:auto">${L.length?L.map(it=>{const v=it.vid&&r.ven[it.vid];
     return `<button data-act="chGo" data-id="${it.s.id}" data-c="${it.a.clientId}"><span><b>${fmtD(it.s.date)} ${esc(it.s.time)}</b>・${esc(nm(it.a.clientId))}<br><span class="sub">${AST[it.a.st][0]}${v?`・${esc(v.name)} 學員`:''}</span></span>
     <span style="text-align:right"><b class="num" style="font-size:18px">${money(v?it.u*v.pct/100:it.u-it.fee)}</b><br><span class="sub">${v?`課費 ${money(it.u)} × ${v.pct}%`:`課費 ${money(it.u)}${it.fee?' − 場地費 '+money(it.fee):''}`}</span></span></button>`}).join(''):'<div class="empty">這個月還沒有扣堂</div>'}</div>`)};
 ACT.chGo=b=>{closeSheet();ACT.sess(b)};
