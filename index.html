@@ -334,7 +334,9 @@ let S,dbRef=null,writing=false,again=false,tmr=null,syncText='資料存在此裝
 let VCAL={},CLOUD=false,sb=null,ME=null,AUTH='loading',COACH=null,signed={},LKEY=KEY,VEN=[],HAS_COACH=false,MEM=[],HAS_CLIENT=false,MYC=[];
 try{S=migrate(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){S=null}
 if(!S)S=blank();
-function localSave(){try{localStorage.setItem(LKEY,JSON.stringify(S))}catch(e){}}
+function localSave(){try{localStorage.setItem(LKEY,JSON.stringify(S));if(ME&&S.reads)localStorage.setItem(KEY+'.reads.'+ME.id,JSON.stringify(S.reads))}catch(e){}}
+function myReads(){const r={coach:{},client:{}};let st=null;try{st=JSON.parse(localStorage.getItem(KEY+'.reads.'+ME.id)||'null')}catch(e){}
+  for(const src of [st,S&&S.reads])if(src)for(const w of ['coach','client'])for(const[k,v]of Object.entries(src[w]||{}))r[w][k]=Math.max(r[w][k]||0,+v||0);return r}
 function save(){VCAL={};S.updated=Date.now();localSave();clearTimeout(tmr);tmr=setTimeout(CLOUD?cloudPush:flush,CLOUD?400:700)}
 async function flush(){
   if(!dbRef)return;
@@ -457,7 +459,7 @@ async function cloudPush(){
 }
 async function cloudLoad(){
   const u=ME.id,q=(t,k,v)=>sb.from(t).select('*').eq(k,v);
-  const reads=S.reads||{coach:{},client:{}};
+  const reads=myReads();
   const va=await sb.from('venue_admins').select('venue_id').eq('user_id',u);if(va.error)throw va.error;
   VEN=(va.data||[]).map(r=>r.venue_id);
   const co=await sb.from('coaches').select('*').eq('id',u).maybeSingle();if(co.error)throw co.error;
@@ -544,7 +546,7 @@ function vAuth(){
     ${m==='up'?pwField('pw2','再輸入一次密碼','new-password'):''}
     <button class="btn p">${m==='up'?'註冊':'登入'}</button>
     ${m==='in'?'<button type="button" class="btn" data-act="authM" data-m="forgot" style="border:0;background:none;color:var(--brandD)">忘記密碼？</button>':''}</form>`;
-  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-13g</p></div>`;
+  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-13h</p></div>`;
 }
 function vReset(){return `<div class="card" style="padding:18px"><b style="font-size:21px">設定新密碼</b><p class="sub" style="margin:4px 0 14px">${esc(ME?.email||'')}</p>
   <p id="authmsg" class="card" style="padding:10px 12px;margin:0 0 12px;border-color:var(--brand);color:var(--brandD);font-size:15px" ${authMsgText?'':'hidden'}>${esc(authMsgText)}</p>
@@ -610,7 +612,7 @@ function render(){
   const ch=$('.chat');if(ch){markRead();const l=ch.lastElementChild;l&&l.scrollIntoView({block:'end'})}
   hydrateVideos();
 }
-function markRead(){const cid=S.role==='coach'?R.chat:S.asClient;if(!cid)return;const w=me();if(unread(cid,w)){S.reads[w][cid]=Date.now();localSave();renderTabs()}}
+function markRead(){const cid=S.role==='coach'?R.chat:S.asClient;if(!cid)return;const w=me();if(unread(cid,w)){S.reads[w][cid]=Date.now();localSave();setTimeout(render,0)}}
 function whenTxt(d,t,dur){const st=at(d,t),now=new Date(),mins=Math.round((st-now)/6e4);
   if(mins<=0&&now<new Date(+st+(+dur||60)*6e4))return'進行中';
   if(d===today())return mins<60?`還有 ${mins} 分鐘`:`還有 ${Math.floor(mins/60)} 小時${mins%60?` ${mins%60} 分`:''}`;
@@ -1013,6 +1015,8 @@ function summary(s,a){
 /* ---------- 動作 ---------- */
 function shiftMonth(n){const[y,m]=R.cm.split('-').map(Number),d=new Date(y,m-1+n,1);R.cm=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;R.day=R.cm===today().slice(0,7)?today():R.cm+'-01';render()}
 function arm(){return true}
+function doneMsg(s,a,v,was){if(was!=='booked'||!CH.includes(v))return;const l=cLeft(a.clientId),w=`${fmtD(s.date)} ${s.time}`;
+  sysMsg(a.clientId,v==='done'?`${w} 的課已完成，${a.packageId?`已扣 1 堂，剩 ${l} 堂`:''}`:v==='noshow'?`${w} 的課記為未到${a.packageId?`，扣 1 堂，剩 ${l} 堂`:''}`:`${w} 的課為逾時取消${a.packageId?`，扣 1 堂，剩 ${l} 堂`:''}`)}
 function setSt(s,a,v){
   if(CH.includes(v)){if(!a.packageId){const p=pick(a.clientId);if(p)a.packageId=p.id;else toast(`${nm(a.clientId)} 沒有可扣的堂數，先記錄但未扣堂`)}}
   else a.packageId=null;
@@ -1102,8 +1106,9 @@ ${link}
   status:b=>{const[s,a]=curAtt(),v=b.dataset.v;a.note=$('#snote')?.value??a.note;const was=a.st;setSt(s,a,v);
     slog(s,`${nm(a.clientId)}：${AST[was][0]} → ${AST[v][0]}`);
     if(v==='cancel')sysMsg(a.clientId,`教練取消了 ${fmtD(s.date)} ${s.time} 的課，未扣堂`);
+    doneMsg(s,a,v,was);
     save();render();if(CH.includes(v)&&a.packageId)toast(`已扣 1 堂，${nm(a.clientId)} 剩 ${cLeft(a.clientId)} 堂`)},
-  allDone:()=>{const[s]=curAtt();s.attendees.filter(a=>a.st==='booked').forEach(a=>setSt(s,a,'done'));slog(s,'全部學員完成上課，各扣 1 堂');save();render();toast('已完成，各扣 1 堂')},
+  allDone:()=>{const[s]=curAtt();s.attendees.filter(a=>a.st==='booked').forEach(a=>{setSt(s,a,'done');doneMsg(s,a,'done','booked')});slog(s,'全部學員完成上課，各扣 1 堂');save();render();toast('已完成，各扣 1 堂')},
   waive:()=>{const[s,a]=curAtt();a.st='cancel';a.packageId=null;slog(s,`教練通融，退回 ${nm(a.clientId)} 的 1 堂`);sysMsg(a.clientId,`教練已退回 ${fmtD(s.date)} ${s.time} 扣的 1 堂`);save();render();toast('已退回 1 堂')},
   sendSummary:()=>{const[s,a]=curAtt();a.note=$('#snote')?.value??a.note;S.messages.push({id:uid(),clientId:a.clientId,from:'coach',text:summary(s,a),t:Date.now()});save();toast(`已傳給 ${nm(a.clientId)}`)},
   copyPrev:b=>{const p=S.sessions.find(x=>x.id===b.dataset.from).attendees.find(x=>x.clientId===b.dataset.c),[,a]=curAtt();
