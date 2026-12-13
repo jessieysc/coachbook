@@ -197,3 +197,8 @@ revoke execute on function public.push_notify(uuid, text, text, text, timestampt
   public.coach_quiet_until(uuid), public.push_enqueue_reminders() from public, anon, authenticated;
 revoke execute on function public.push_public_key(), public.push_subscribe(text, text, text), public.push_unsubscribe(text) from public, anon;
 grant execute on function public.push_public_key(), public.push_subscribe(text, text, text), public.push_unsubscribe(text) to authenticated;
+
+-- 伺服器（Edge Function 用的 service_role）可以讀寫推播表格
+grant select, insert, update, delete on public.push_config, public.push_subs, public.push_queue to service_role;
+grant usage, select on sequence public.push_queue_id_seq to service_role;
+grant execute on function public.push_enqueue_reminders() to service_role;
