@@ -524,7 +524,7 @@ function vAuth(){
   <form class="f" data-form="auth" novalidate><label>Email<input name="email" type="email" autocomplete="email" inputmode="email" required></label>
   <label>密碼（至少 6 個字元）<input name="pw" type="password" autocomplete="current-password" minlength="6" required></label>
   <button class="btn p" name="mode" value="in">登入</button><button class="btn" name="mode" value="up">註冊新帳號</button>
-  <p class="note" style="margin:0">版本 2026-12-12i</p></form></div>`;
+  <p class="note" style="margin:0">版本 2026-12-13a</p></form></div>`;
 }
 function vOnboard(){
   const code=new URLSearchParams(location.search).get('invite')||'';
@@ -602,7 +602,7 @@ function renderTop(){
     const m=month(T.slice(0,7)),n=S.sessions.filter(s=>s.date===T&&sState(s)!=='cancel').length;
     const h=new Date().getHours(),hi=h<11?'早安':h<18?'午安':'晚安';
     $('#top').innerHTML=`<h1><span>${hi}，${esc(S.settings.coach)}</span>${CLOUD?`<button class="role" data-act="${VEN.length?'mode':'newVenue'}" data-m="venue">${VEN.length?'切換到場館':'場館管理'}</button>`:'<button class="role" data-act="role">切換到學員視角</button>'}</h1>
-    <div class="kpis"><div><b class="num">${n}</b><span>今日課程</span></div><div><b class="num">${m.ch.length}</b><span>本月已扣堂數</span></div><div><b class="num">${money(m.net)}</b><span>本月淨收入</span></div></div>
+    <div class="kpis"><div><b class="num">${n}</b><span>今日課程</span></div><div><b class="num">${wkN()}</b><span>本週課程</span></div><div><b class="num">${m.ch.length}</b><span>本月已扣堂數</span></div></div>
     <p class="demo"><span id="sync">${esc(syncText)}</span>${S.demo?'・目前是示範資料，可在「設定」清空':''}</p>`;
   }else{
     const c=cl(S.asClient),u=upcoming(c.id)[0];
@@ -702,7 +702,8 @@ function vClient(){
     <p class="note">扣堂順序：先扣最早到期、還有剩餘的方案。取消期限由你和學員約定，超過期限取消直接扣 1 堂。</p>`;
   }else{
     body=`<div class="card list">
-      <div><span class="sub">電話</span><span>${esc(c.phone||'–')}</span></div>
+      <div><span class="sub">電話</span><span>${c.phone?`<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`:'–'}</span></div>
+      <div><span class="sub">緊急聯絡人</span><span>${c.emName||c.emPhone?`${esc(c.emName||'')} ${c.emPhone?`<a href="tel:${esc(c.emPhone)}">${esc(c.emPhone)}</a>`:''}`:'–'}</span></div>
       <div style="display:block"><span class="sub">訓練目標</span><br>${esc(c.goal||'–')}</div>
       <div style="display:block"><span class="sub">傷病史與注意事項</span><br>${esc(c.health||'–')}</div>
       <div style="display:block"><span class="sub">備註（學員看不到）</span><br>${esc(c.note||'–')}</div></div>
@@ -852,7 +853,7 @@ function slotGrid(){
 
 /* ---------- 學員視角 ---------- */
 function vHome(){
-  const c=cl(S.asClient),up=upcoming(c.id),l=cLeft(c.id),rq=S.requests.filter(r=>r.clientId===c.id&&r.status!=='done').sort((a,b)=>b.created-a.created).slice(0,4);
+  const c=cl(S.asClient),up=upcoming(c.id),l=cLeft(c.id),rq=S.requests.filter(r=>r.clientId===c.id&&r.status!=='done'&&r.status!=='withdrawn').sort((a,b)=>b.created-a.created).slice(0,4);
   const n=up[0];
   const row=({s,a})=>{const dl=deadline(s,c.id),free=new Date()<dl;
     return `<div class="card" style="padding:14px;margin-bottom:10px"><div class="row" style="justify-content:space-between"><b class="num" style="font-size:24px">${fmtD(s.date)} ${esc(s.time)}</b>${s.attendees.length>1?`<span class="chip grp">${grpLabel(s.attendees.length)}</span>`:''}</div>
@@ -862,7 +863,7 @@ function vHome(){
   return `${installCard()}${n?`<div class="next" style="margin-bottom:12px"><span style="font-size:14px;opacity:.8">下一堂課</span><div class="t num">${fmtD(n.s.date).replace(/（.）/,'')} ${esc(n.s.time)}</div><p>${esc(n.s.venue||'')}・${esc(S.settings.coach)}</p></div>`:''}
   <button class="btn p w" data-act="stuNew" ${l>0?'':'disabled'}>${l>0?'申請預約新課':'堂數已用完，請聯絡教練續課'}</button>
   <p class="note">從教練開放的時段挑時間，教練確認後才算預約成功。</p>
-  ${rq.length?`<h2>我的預約申請</h2><div class="card list">${rq.map(r=>`<div><span>${fmtD(r.date)} ${esc(r.time)}</span><span class="chip ${r.status==='ok'?'done':r.status==='no'?'mute':''}">${r.status==='ok'?'教練已確認':r.status==='no'?'教練婉拒':'等待教練確認'}</span></div>`).join('')}</div>`:''}
+  ${rq.length?`<h2>我的預約申請</h2><div class="card list">${rq.map(r=>`<div><span>${fmtD(r.date)} ${esc(r.time)}</span><span class="chip ${r.status==='ok'?'done':r.status==='no'?'mute':''}">${r.status==='ok'?'教練已確認':r.status==='no'?'教練婉拒':'等待教練確認'}</span>${r.status==='pending'?`<span class="row" style="gap:6px;width:100%;justify-content:flex-end"><button class="btn s" data-act="reqEdit" data-id="${r.id}">改時間</button><button class="btn s" data-act="reqWd" data-id="${r.id}">取消申請</button></span>`:''}</div>`).join('')}</div>`:''}
   <h2>已預約的課 <small>${up.length} 堂</small></h2>
   ${up.length?up.map(row).join(''):'<div class="card empty">目前沒有預約</div>'}`;
 }
@@ -912,6 +913,7 @@ function fClient(c){
   sheet(`${H(n?'新增學員':'編輯資料')}<form class="f" data-form="client">
   <label>姓名<input name="name" value="${esc(c.name)}" required></label>
   <label>電話<input name="phone" type="tel" value="${esc(c.phone)}"></label>
+  <div class="two"><label>緊急聯絡人<input name="emName" value="${esc(c.emName||'')}" placeholder="姓名・關係"></label><label>緊急聯絡電話<input name="emPhone" type="tel" value="${esc(c.emPhone||'')}"></label></div>
   ${stuType(c)}
   <label>訓練目標<input name="goal" value="${esc(c.goal)}" placeholder="例：減脂、增肌、改善肩頸痠痛"></label>
   <label>傷病史與注意事項<textarea name="health" placeholder="開刀、舊傷、慢性病、用藥…">${esc(c.health)}</textarea></label>
@@ -943,7 +945,7 @@ function slotSheet(title,note){
 }
 function summary(s,a){
   const nb=upcoming(a.clientId).find(({s:x})=>key(x)>key(s));
-  const L=[`【課後紀錄】${fmtD(s.date)}`,`${nm(a.clientId)} 今天辛苦了！`];
+  const L=[`【課後紀錄】${fmtD(s.date)}`];
   if(a.exercises.length){L.push('','今日訓練：');a.exercises.forEach(e=>L.push(`・${e.name}　${e.sets.map(t=>(t.w!==''&&+t.w?t.w+'kg×':'')+(t.r||'')).join('、')}`))}
   if(a.note)L.push('',`教練筆記：${a.note}`);
   L.push('',`剩餘堂數：${cLeft(a.clientId)} 堂`);if(nb)L.push(`下次上課：${fmtD(nb.s.date)} ${nb.s.time}`);
@@ -1055,13 +1057,17 @@ ${link}
   addSet:b=>{const e=curAtt()[1].exercises[+b.dataset.i],l=e.sets[e.sets.length-1];e.sets.push(l?{...l}:{w:'',r:''});save();render()},
   delSet:b=>{curAtt()[1].exercises[+b.dataset.i].sets.splice(+b.dataset.j,1);save();render()},
   delVid:b=>{const vs=curAtt()[1].exercises[+b.dataset.i].videos,v=vs[+b.dataset.k];vs.splice(+b.dataset.k,1);if(CLOUD&&v?.path)sb.storage.from('videos').remove([v.path]).catch(()=>{});save();render()},
-  reqOk:b=>{const r=S.requests.find(x=>x.id===b.dataset.id),last=cAtts(r.clientId).sort((x,y)=>key(x.s)<key(y.s)?1:-1)[0]?.s;
+  reqOk:b=>{const r=S.requests.find(x=>x.id===b.dataset.id);{const cf=clash(r.date,r.time,60,null);if(cf){toast(`這個時間跟 ${cf} 重疊，請先調整或婉拒`);return}}const last=cAtts(r.clientId).sort((x,y)=>key(x.s)<key(y.s)?1:-1)[0]?.s;
     S.sessions.push({id:uid(),date:r.date,time:r.time,dur:60,venue:last?.venue||S.settings.venues[0]||'',venueId:last?.venueId||null,venueFee:last?.venueFee??S.settings.fee,log:[{t:Date.now(),who:S.settings.coach,text:'教練確認學員的預約申請'}],attendees:[{clientId:r.clientId,st:'booked',packageId:null,note:'',exercises:[]}]});
     r.status='ok';sysMsg(r.clientId,`教練已確認你 ${fmtD(r.date)} ${r.time} 的預約`);save();render();toast('已確認並排入課表')},
   reqNo:b=>{const r=S.requests.find(x=>x.id===b.dataset.id);r.status='no';sysMsg(r.clientId,`教練無法接受 ${fmtD(r.date)} ${r.time} 的預約，可以再選其他時段`);save();render()},
   stuNew:()=>{slotCtx={type:'new'};slotSheet('申請預約新課','選一個時段送出，教練確認後才成立。')},
   stuRe:b=>{slotCtx={type:'re',sid:b.dataset.id};slotSheet('改期到哪個時段？','選好立即改期成立，並通知教練。')},
   pickSlot:b=>{if(!slotCtx)return;slotCtx.d=b.dataset.d;slotCtx.t=b.dataset.t;const cid=S.asClient,re=slotCtx.type==='re',s=re&&S.sessions.find(x=>x.id===slotCtx.sid);
+    const ed=slotCtx.type==='edit'&&S.requests.find(x=>x.id===slotCtx.rid);
+    if(ed){sheet(`<h4>確定把申請改到這個時間嗎？</h4><div class="card" style="padding:12px 14px;margin-bottom:8px"><span class="sub">原本申請</span><br><b>${fmtD(ed.date)} ${esc(ed.time)}</b></div>
+    <div class="card" style="padding:12px 14px;margin-bottom:12px;border-color:var(--brand)"><span class="sub">改成</span><br><b class="num" style="font-size:26px">${fmtD(slotCtx.d)} ${esc(slotCtx.t)}</b></div>
+    <div class="f" style="gap:8px"><button class="btn p w" data-act="slotYes">確定改時間</button><button class="btn w" data-act="slotNo">不要改</button></div>`);return}
     sheet(`<h4>${re?'確定要改期嗎？':'確定要約這堂課嗎？'}</h4>
     ${re&&s?`<div class="card" style="padding:12px 14px;margin-bottom:8px"><span class="sub">原本</span><br><b>${fmtD(s.date)} ${esc(s.time)}</b></div>`:''}
     <div class="card" style="padding:12px 14px;margin-bottom:12px;border-color:var(--brand)"><span class="sub">${re?'改到':'預約時間'}</span><br><b class="num" style="font-size:26px">${fmtD(slotCtx.d)} ${esc(slotCtx.t)}</b><br><span class="sub">${esc(S.settings.coach)}・剩 ${cLeft(cid)} 堂</span></div>
@@ -1069,7 +1075,9 @@ ${link}
     <div class="f" style="gap:8px"><button class="btn p w" data-act="slotYes">${re?'確定改期':'確定約課'}</button><button class="btn w" data-act="slotNo">${re?'不要改期':'取消約課'}</button></div>`)},
   slotNo:()=>{slotCtx=null;closeSheet()},
   slotYes:()=>{if(!slotCtx)return;const d=slotCtx.d,t=slotCtx.t,cid=S.asClient,c=cl(cid);
-    if(slotCtx?.type==='new'){S.requests.push({id:uid(),clientId:cid,date:d,time:t,status:'pending',created:Date.now()});feed(cid,`${c.name} 申請預約 ${fmtD(d)} ${t}`);toast('已送出，等教練確認')}
+    if(slotCtx?.type==='edit'){const r=S.requests.find(x=>x.id===slotCtx.rid);if(!r||r.status!=='pending'){toast('教練已經處理這筆申請了');closeSheet();return}
+      const from=`${fmtD(r.date)} ${r.time}`;r.date=d;r.time=t;feed(cid,`${c.name} 把預約申請從 ${from} 改成 ${fmtD(d)} ${t}`);toast('已改時間，等教練確認')}
+    else if(slotCtx?.type==='new'){S.requests.push({id:uid(),clientId:cid,date:d,time:t,status:'pending',created:Date.now()});feed(cid,`${c.name} 申請預約 ${fmtD(d)} ${t}`);toast('已送出，等教練確認')}
     else if(slotCtx?.type==='re'){const s=S.sessions.find(x=>x.id===slotCtx.sid);if(!s)return;
       if(new Date()>=deadline(s,cid)){toast('已超過取消期限，不能改期');closeSheet();return}
       const from=`${fmtD(s.date)} ${s.time}`;
@@ -1143,11 +1151,13 @@ const F={
     const vs=[...new Set(ids.map(i=>cl(i)?.venueId||''))];if(vs.length>1){toast('場館學員和你自己的學員（或不同場館的學員）不能排在同一堂，請分開排');return'keep'}
     if(d.get('vsel'))d.set('venue',vName(d.get('vsel')));
     if(vs[0]){d.set('venue',vName(vs[0]));d.set('fee','0')}
+    for(let i=0;i<n;i++){const cf=clash(addD(d.get('date'),7*i),d.get('time'),60,null);if(cf){toast(`${n>1?'第 '+(i+1)+' 堂':'這個時間'}跟 ${cf} 重疊，請換時間`);return'keep'}}
     for(let i=0;i<n;i++)S.sessions.push({id:uid(),date:addD(d.get('date'),i*7),time:d.get('time'),dur:60,venue:d.get('venue').trim(),venueId:vs[0]||d.get('vsel')||null,venueFee:+d.get('fee')||0,log:[],attendees:ids.map(cid=>({clientId:cid,st:'booked',packageId:null,note:'',exercises:[]}))});
     ids.forEach(cid=>sysMsg(cid,`教練幫你排了 ${fmtD(d.get('date'))} ${d.get('time')} 的課${n>1?`（每週固定，共 ${n} 堂）`:''}`));
     R.day=d.get('date');toast(n>1?`已排 ${n} 堂`:'已排課')},
   client:d=>{const o={name:d.get('name').trim(),phone:d.get('phone').trim(),goal:d.get('goal').trim(),health:d.get('health').trim(),note:d.get('note').trim()};
     if(d.has('vt'))o.venueId=d.get('vt')||null;
+    o.emName=(d.get('emName')||'').trim();o.emPhone=(d.get('emPhone')||'').trim();
     if(!d.has('ps')&&cl(R.cid)){Object.assign(cl(R.cid),o);return}
     const c={id:uid(),created:today(),metrics:[],line:'',...o};if(CLOUD)c.inviteCode=genCode();S.clients.push(c);S.demo=false;
     const ps=+d.get('ps');if(ps>0){const x=new Date();x.setMonth(x.getMonth()+ +d.get('pe'));S.packages.push({id:uid(),clientId:c.id,sessions:ps,price:+d.get('pp')||0,buyDate:today(),expire:+d.get('pe')?ymd(x):'',cancelHours:+d.get('ch')||24})}
@@ -1157,6 +1167,7 @@ const F={
   sess:d=>{const[s]=curAtt(),from=`${fmtD(s.date)} ${s.time}`,sv=s.attendees.map(a=>cl(a.clientId)?.venueId).find(Boolean);
     if(d.get('vsel'))d.set('venue',vName(d.get('vsel')));
     if(sv){d.set('venue',vName(sv));d.set('fee','0')}
+    {const cf=clash(d.get('date'),d.get('time'),s.dur||60,s.id);if(cf){toast(`跟 ${cf} 重疊，請換時間`);return'keep'}}
     Object.assign(s,{date:d.get('date'),time:d.get('time'),venue:d.get('venue').trim(),venueId:sv||d.get('vsel')||null,venueFee:+d.get('fee')||0});
     slog(s,`教練修改：${from} → ${fmtD(s.date)} ${s.time}・${s.venue}`);s.attendees.forEach(a=>a.st==='booked'&&sysMsg(a.clientId,`教練把 ${from} 的課改到 ${fmtD(s.date)} ${s.time}（${s.venue}），未扣堂`))},
   settings:d=>{Object.assign(S.settings,{coach:d.get('coach').trim()||'教練',fee:+d.get('fee')||0,plans:d.get('plans').trim(),quiet:[d.get('q0')||'22:00',d.get('q1')||'08:00']});toast('已儲存')},
@@ -1280,6 +1291,7 @@ function vVSet(){
   <form class="card f" data-form="vgset" style="padding:14px"><label>學員取消團課的期限（上課前幾小時，超過就扣堂）<input name="ch" type="number" inputmode="numeric" min="0" value="${esc(S.venue.settings?.groupCancelHours??12)}"></label>
   <label class="row" style="gap:10px;color:var(--ink);font-size:15px"><input type="checkbox" name="cnt" value="1" ${S.venue.settings?.groupCountsInTier?'checked':''} style="width:22px;height:22px;accent-color:var(--brand)">團課堂數也算進教練一對一授課費 % 級距的堂數</label>
   <p class="note" style="margin:-4px 0 0">團課本身依實到人數付固定金額。勾選後，教練當月上的團課堂數會加進級距的堂數，讓他比較容易達到較高的 %。</p>
+  <label class="row" style="gap:10px;color:var(--ink);font-size:15px"><input type="checkbox" name="showc" value="1" ${S.venue.settings?.groupShowCoach===false?'':'checked'} style="width:22px;height:22px;accent-color:var(--brand)">學員看得到團課是哪位教練上</label>
   <button class="btn p">儲存</button></form>
   <h2>學員邀請碼（團課）</h2>
   <div class="card f" style="padding:14px"><div class="num" style="font-size:32px;letter-spacing:3px;color:var(--brandD)">${esc(S.venue.student_code||'')}</div>
@@ -1622,7 +1634,7 @@ Object.assign(F,{
   gp:d=>{const ps=+d.get('ps'),pp=+d.get('pp');if((d.get('kind')==='count'&&!(ps>=1))||!(pp>=0)||d.get('pp')===''){toast('請填堂數和總價');return'keep'}
     const kind=d.get('kind');if(kind==='period'&&(!d.get('st')||!d.get('ex')||d.get('ex')<d.get('st'))){toast('期間方案要填開始日和結束日');return'keep'}
     sb.rpc('venue_save_gpkg2',{p_venue:S.venue.id,p_id:d.get('id')||null,p_member:d.get('m'),p_kind:kind,p_name:(d.get('name')||'').trim(),p_sessions:kind==='count'?ps:null,p_price:pp,p_start:d.get('st')||'',p_expire:d.get('ex')||''}).then(({error})=>{if(error){toast(/[一-鿿]/.test(error.message)?error.message:'沒有成功：'+error.message);return}closeSheet();VMEM=null;toast('已儲存團課方案');render()});return'keep'},
-  vgset:d=>{rpc('venue_set_settings',{p_venue:S.venue.id,p_settings:{groupCancelHours:Math.max(0,+d.get('ch')||0),groupCountsInTier:d.get('cnt')==='1'},p_new_student_code:false},'已儲存');return'keep'},
+  vgset:d=>{rpc('venue_set_settings',{p_venue:S.venue.id,p_settings:{groupCancelHours:Math.max(0,+d.get('ch')||0),groupCountsInTier:d.get('cnt')==='1',groupShowCoach:d.get('showc')==='1'},p_new_student_code:false},'已儲存');return'keep'},
   joinMember:d=>{const code=(d.get('code')||'').trim(),name=(d.get('name')||'').trim();if(!code||!name){toast('請輸入邀請碼和你的名字');return'keep'}
     (async()=>{const{data,error}=await sb.rpc('join_venue_student',{p_code:code,p_name:name,p_phone:''});if(error){toast(/[一-鿿]/.test(error.message)?error.message:'加入失敗：'+error.message);return}
       closeSheet();toast('已加入場館');setMode('member')})();return'keep'}
@@ -1792,6 +1804,19 @@ Object.assign(F,{
       .then(({error})=>{if(error){toast('沒有成功：'+error.message);return}VMEM=null;toast('已開通');render()});return'keep'}
 });
 
+/* 排課重疊檢查、本週課程數、學員改申請 */
+const tmin=t=>+t.slice(0,2)*60+ +t.slice(3,5);
+function clash(date,time,dur,except){const a=tmin(time),b=a+(+dur||60);
+  const s=S.sessions.find(x=>x.id!==except&&x.date===date&&sState(x)!=='cancel'&&tmin(x.time)<b&&a<tmin(x.time)+(+x.dur||60));
+  if(s)return `${fmtD(s.date)} ${s.time} ${sNames(s)}的課`;
+  const g=(typeof gDay==='function'?gDay(date):[]).find(x=>x.status!=='cancel'&&tmin(x.time)<b&&a<tmin(x.time)+(+x.dur||60));
+  return g?`${fmtD(g.date)} ${g.time} 團課「${g.title}」`:null}
+const wkN=()=>{const m=monOf(today());return S.sessions.filter(s=>s.date>=m&&s.date<=addD(m,6)&&sState(s)!=='cancel').length+(CLOUD?[...Array(7)].map((_,i)=>addD(m,i)).reduce((n,d)=>n+gDay(d).filter(g=>g.status!=='cancel').length,0):0)};
+Object.assign(ACT,{
+  reqEdit:b=>{slotCtx={type:'edit',rid:b.dataset.id};slotSheet('改申請的時間','選新的時段，教練還沒確認前都可以改。')},
+  reqWd:b=>{const r=S.requests.find(x=>x.id===b.dataset.id);if(!r||r.status!=='pending')return;r.status='withdrawn';feed(r.clientId,`${nm(r.clientId)} 取消了 ${fmtD(r.date)} ${r.time} 的預約申請`);save();toast('已取消申請');render()}
+});
+CF.reqWd=b=>{const r=S.requests.find(x=>x.id===b.dataset.id);return r?{t:'確定取消這筆預約申請嗎？',b:box(`<b>${fmtD(r.date)} ${esc(r.time)}</b>`),y:'確定取消',n:'先不要',d:1}:null};
 const WANT=SB_URL.startsWith('https://')&&canPWA;
 CLOUD=WANT&&!!window.supabase;
 if(WANT&&!CLOUD){$('#tabs').innerHTML='';$('#top').innerHTML='<h1><span>教練手帳</span></h1>';$('#view').innerHTML='<div class="card empty">連不上網路，請確認網路後把 App 關掉重新打開。</div>'}
