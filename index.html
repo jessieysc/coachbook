@@ -47,6 +47,12 @@ button{cursor:pointer}
 .kpis b{display:block;font-size:38px;line-height:1}
 .kpis span{font-size:13px;opacity:.92}
 .demo{margin:10px 0 0;font-size:13px;background:rgba(0,0,0,.14);padding:6px 10px;border-radius:8px}
+.nx{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;margin-top:12px;background:rgba(255,255,255,.16);border:0;border-radius:14px;padding:12px 14px;color:#fff;text-align:left;font:inherit;min-height:44px}
+.nx small{font-size:13px;opacity:.92}.nx .tt{font-size:30px;line-height:1.1;margin-right:6px}.nx .who{font-size:17px;font-weight:700}
+.hchips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.hchips>*{background:rgba(255,255,255,.22);border-radius:999px;padding:4px 11px;color:#fff;border:0;font:inherit;font-size:13px;min-height:30px}
+.hchips .hot{background:#fff;color:var(--brandD);font-weight:700}
+.hchips .sy{background:none;padding:4px 2px;opacity:.8;font-size:12px}
 </style>
 <header class="top" id="top"><h1><span>教練手帳</span><span class="sync" id="sync">載入中</span></h1><div class="kpis"><div><b class="num">–</b><span>今日課程</span></div></div></header>
 
@@ -524,7 +530,7 @@ function vAuth(){
   <form class="f" data-form="auth" novalidate><label>Email<input name="email" type="email" autocomplete="email" inputmode="email" required></label>
   <label>密碼（至少 6 個字元）<input name="pw" type="password" autocomplete="current-password" minlength="6" required></label>
   <button class="btn p" name="mode" value="in">登入</button><button class="btn" name="mode" value="up">註冊新帳號</button>
-  <p class="note" style="margin:0">版本 2026-12-13b</p></form></div>`;
+  <p class="note" style="margin:0">版本 2026-12-13c</p></form></div>`;
 }
 function vOnboard(){
   const code=new URLSearchParams(location.search).get('invite')||'';
@@ -588,27 +594,38 @@ function render(){
   hydrateVideos();
 }
 function markRead(){const cid=S.role==='coach'?R.chat:S.asClient;if(!cid)return;const w=me();if(unread(cid,w)){S.reads[w][cid]=Date.now();localSave();renderTabs()}}
+function whenTxt(d,t,dur){const st=at(d,t),now=new Date(),mins=Math.round((st-now)/6e4);
+  if(mins<=0&&now<new Date(+st+(+dur||60)*6e4))return'進行中';
+  if(d===today())return mins<60?`還有 ${mins} 分鐘`:`還有 ${Math.floor(mins/60)} 小時${mins%60?` ${mins%60} 分`:''}`;
+  return d===addD(today(),1)?'明天':fmtD(d)}
+function nxCard(n,empty){
+  if(!n)return `<div class="nx" style="cursor:default"><span><small>下一堂</small><br><b>${empty}</b></span></div>`;
+  return `<button class="nx" ${n.act}><span><small>下一堂・${esc(whenTxt(n.date,n.time,n.dur))}</small><br><b class="num tt">${esc(n.time)}</b><span class="who">${esc(n.who)}</span><br><small>${esc(n.sub)}</small></span><span aria-hidden="true" style="font-size:24px">›</span></button>`}
+const syncChip=extra=>`<span class="sy"><span id="sync">${esc(syncText)}</span>${extra||''}</span>`;
 function renderTop(){
-  const T=today();
-  if(S.role==='member'){const nx=(S.mbook||[]).filter(b=>b.status==='booked'&&b.group_classes&&b.group_classes.date+' '+b.group_classes.time>=T).sort((a,b)=>(a.group_classes.date+a.group_classes.time)<(b.group_classes.date+b.group_classes.time)?-1:1)[0];
+  const T=today(),now=new Date();
+  if(S.role==='member'){const L=(S.mbook||[]).filter(b=>b.status==='booked'&&b.group_classes&&new Date(+at(b.group_classes.date,b.group_classes.time)+36e5)>now).sort((a,b)=>(a.group_classes.date+a.group_classes.time)<(b.group_classes.date+b.group_classes.time)?-1:1),g=L[0]?.group_classes;
+    const pp=mPeriod();
     $('#top').innerHTML=`<h1><span>嗨，${esc(S.mem.name)}</span>${HAS_CLIENT?'<button class="role" data-act="mode" data-m="client">我的教練課</button>':''}</h1>
-    <div class="kpis"><div><b class="num">${mLeftTxt()}</b><span>${mPeriod()?'期間方案到 '+(+mPeriod().expire.slice(5,7))+'/'+(+mPeriod().expire.slice(8)):'剩餘團課'}</span></div><div><b class="num">${nx?fmtD(nx.group_classes.date).replace(/（.）/,'')+' '+esc(nx.group_classes.time):'–'}</b><span>下一堂</span></div></div>
-    <p class="demo"><span id="sync">${esc(syncText)}</span>・${esc(S.mem.venues?.name||'場館')} 團課</p>`;return}
-  if(S.role==='venue'){const L=S.vcoaches||[];
+    ${nxCard(g&&{date:g.date,time:g.time,dur:60,who:g.title,sub:S.mem.venues?.name||'場館團課',act:'data-act="tab" data-t="mclass"'},'還沒有報名團課')}
+    <div class="hchips"><span>${pp?'期間方案到 '+(+pp.expire.slice(5,7))+'/'+(+pp.expire.slice(8)):'剩 '+mLeft()+' 堂團課'}</span>${L.length>1?`<span>已報名 ${L.length} 堂</span>`:''}${(S.morders||[]).length?`<button class="hot" data-act="tab" data-t="mme">${S.morders.length} 筆購買等場館確認</button>`:''}${syncChip()}</div>`;return}
+  if(S.role==='venue'){const L=S.vcoaches||[],pe=L.filter(c=>c.status==='pending').length,dr=L.filter(c=>c.status==='draft').length;
     $('#top').innerHTML=`<h1><span>${esc(S.venue.name)}</span>${HAS_COACH?'<button class="role" data-act="mode" data-m="coach">切換到教練</button>':''}</h1>
-    <div class="kpis"><div><b class="num">${L.filter(c=>c.status==='active').length}</b><span>合作中教練</span></div><div><b class="num">${L.filter(c=>c.status==='pending').length}</b><span>等待簽署</span></div><div><b class="num">${L.filter(c=>c.status==='draft').length}</b><span>待設定合約</span></div></div>
-    <p class="demo"><span id="sync">${esc(syncText)}</span>・場館管理</p>`;return}
+    <div class="hchips"><span>合作中教練 ${L.filter(c=>c.status==='active').length} 位</span>${dr?`<button class="hot" data-act="tab" data-t="vcoach">${dr} 位教練待設定合約</button>`:''}${pe?`<button data-act="tab" data-t="vcoach">${pe} 份等教練簽署</button>`:''}${syncChip('・場館管理')}</div>`;return}
   if(S.role==='coach'){
-    const m=month(T.slice(0,7)),n=S.sessions.filter(s=>s.date===T&&sState(s)!=='cancel').length;
-    const h=new Date().getHours(),hi=h<11?'早安':h<18?'午安':'晚安';
+    const h=now.getHours(),hi=h<11?'早安':h<18?'午安':'晚安';
+    const items=S.sessions.filter(s=>sState(s)!=='cancel'&&new Date(+at(s.date,s.time)+(+s.dur||60)*6e4)>now).map(s=>({date:s.date,time:s.time,dur:s.dur,who:sNames(s),sub:[s.venue,s.attendees.length===1?`剩 ${cLeft(s.attendees[0].clientId)} 堂`:`${s.attendees.length} 人`].filter(Boolean).join('・'),act:`data-act="sess" data-id="${s.id}"`}));
+    if(CLOUD)[T.slice(0,7),addD(T.slice(0,7)+'-28',7).slice(0,7)].forEach(ym=>gcmGet(ym).filter(g=>g.status!=='cancel'&&new Date(+at(g.date,g.time)+(+g.dur||60)*6e4)>now).forEach(g=>items.push({date:g.date,time:g.time,dur:g.dur,who:'團課・'+g.title,sub:`${g.venue}・${(g.people||[]).length}/${g.capacity} 人`,act:`data-act="gccOpen" data-id="${g.id}"`})));
+    items.sort((a,b)=>(a.date+a.time)<(b.date+b.time)?-1:1);
+    const left=items.filter(x=>x.date===T).length,rq=S.requests.filter(r=>r.status==='pending').length,ur=S.clients.reduce((a,c)=>a+unread(c.id,'coach'),0),pc=CLOUD?pendC():0;
     $('#top').innerHTML=`<h1><span>${hi}，${esc(S.settings.coach)}</span>${CLOUD?`<button class="role" data-act="${VEN.length?'mode':'newVenue'}" data-m="venue">${VEN.length?'切換到場館':'場館管理'}</button>`:'<button class="role" data-act="role">切換到學員視角</button>'}</h1>
-    <div class="kpis"><div><b class="num">${n}</b><span>今日課程</span></div><div><b class="num">${wkN()}</b><span>本週課程</span></div><div><b class="num">${m.ch.length}</b><span>本月已扣堂數</span></div></div>
-    <p class="demo"><span id="sync">${esc(syncText)}</span>${S.demo?'・目前是示範資料，可在「設定」清空':''}</p>`;
+    ${nxCard(items[0],'接下來沒有排課')}
+    <div class="hchips"><span>今天${left?'還有 '+left+' 堂':'沒有其他課'}</span>${rq?`<button class="hot" data-act="tab" data-t="today">${rq} 筆預約待確認</button>`:''}${ur?`<button data-act="tab" data-t="msg">${ur} 則未讀</button>`:''}${pc?`<button class="hot" data-act="tab" data-t="settings">${pc} 份合約待簽</button>`:''}${syncChip(S.demo?'・示範資料':'')}</div>`;
   }else{
-    const c=cl(S.asClient),u=upcoming(c.id)[0];
+    const c=cl(S.asClient),u=upcoming(c.id)[0],rq=S.requests.filter(r=>r.clientId===c.id&&r.status==='pending').length,ur=unread(c.id,'client');
     $('#top').innerHTML=`<h1><span>嗨，${esc(c.name)}</span>${CLOUD?(MEM.length?'<button class="role" data-act="mode" data-m="member">場館團課</button>':''):'<button class="role" data-act="role">回到教練視角</button>'}</h1>
-    <div class="kpis"><div><b class="num">${cLeft(c.id)}</b><span>剩餘堂數</span></div><div><b class="num">${u?fmtD(u.s.date).replace(/（.）/,'')+' '+esc(u.s.time):'–'}</b><span>下一堂</span></div></div>
-    <p class="demo">${CLOUD?`<span id="sync">${esc(syncText)}</span>・${esc(S.settings.coach)} 的學員`:`學員視角預覽：正式版學員會用自己的手機登入。<span id="sync" hidden>${esc(syncText)}</span>`}</p>`;
+    ${nxCard(u&&{date:u.s.date,time:u.s.time,dur:u.s.dur,who:S.settings.coach+' 教練',sub:u.s.venue||'',act:'data-act="tab" data-t="home"'},'還沒有預約的課')}
+    <div class="hchips"><span>剩 ${cLeft(c.id)} 堂</span>${rq?`<span>${rq} 筆預約等教練確認</span>`:''}${ur?`<button class="hot" data-act="tab" data-t="msg">${ur} 則未讀</button>`:''}${CLOUD?syncChip():`<span class="sy">學員視角預覽<span id="sync" hidden>${esc(syncText)}</span></span>`}</div>`;
   }
 }
 
