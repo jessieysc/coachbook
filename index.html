@@ -182,8 +182,31 @@ h2 small{font-size:13px;color:var(--mute);font-weight:400}
 .exr b{display:block;font-size:16px}
 .exr .sum{display:block;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .exr .vc{font-size:13px;color:var(--mute)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .exr .go{color:var(--mute);font-size:20px}
 .ex.open{border:1.5px solid var(--brand)}
+.ex .up{width:40px;height:40px;border:0;background:none;color:var(--mute);display:flex;align-items:center;justify-content:center;margin-right:-8px}
+.ex .vlab{font-size:13px;color:var(--mute);margin-top:8px}
+.vstrip{display:flex;gap:8px;overflow-x:auto;padding:4px 0 2px;scrollbar-width:none}
+.vstrip::-webkit-scrollbar{display:none}
+.vth{flex:none;width:108px;display:grid;gap:3px;font-size:12px;color:var(--mute)}
+.vth button{position:relative;width:108px;height:144px;border:0;padding:0;border-radius:10px;background:#2b2521;overflow:hidden;display:block}
+.vth video{width:100%;height:100%;object-fit:cover;pointer-events:none;display:block}
+.vth .pl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.vth span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vadd{flex:none;width:108px;height:144px;border:1.5px dashed var(--brand);border-radius:10px;background:var(--soft);color:var(--brandD);display:flex;align-items:center;justify-content:center;text-align:center;font-size:14px;cursor:pointer;position:relative}
+.vadd input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.ex footer{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.btn.dg{color:#b91c1c;border-color:#fecaca}
+#vp{position:fixed;inset:0;z-index:9;background:#0f0d0c;color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#vp header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px}
+#vp header small{display:block;opacity:.75;font-size:13px}
+#vp .vx{width:42px;height:42px;border:0;border-radius:50%;background:rgba(255,255,255,.15);color:#fff;font-size:22px;flex:none}
+#vp video{flex:1 1 auto;min-height:0;width:100%;background:#000;object-fit:contain}
+#vp nav{display:flex;gap:10px;padding:12px 16px 18px}
+#vp nav button{flex:1;height:46px;border:0;border-radius:12px;background:rgba(255,255,255,.15);color:#fff;font-size:15px}
+#vp nav button:disabled{opacity:.35}
+#vp .vdel{flex:none;padding:0 14px;background:rgba(185,28,28,.85)}
 .ex footer{display:flex;justify-content:flex-end;margin-top:10px}
 .rosets{display:grid;gap:4px;font-size:15px;margin:2px 0 4px}
 .rosets span{color:var(--mute);display:inline-block;min-width:60px;white-space:nowrap}
@@ -590,7 +613,7 @@ function vAuth(){
     ${m==='up'?pwField('pw2','再輸入一次密碼','new-password'):''}
     <button class="btn p">${m==='up'?'註冊':'登入'}</button>
     ${m==='in'?'<button type="button" class="btn" data-act="authM" data-m="forgot" style="border:0;background:none;color:var(--brandD)">忘記密碼？</button>':''}</form>`;
-  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14f 預覽</p></div>`;
+  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14f</p></div>`;
 }
 function vReset(){return `<div class="card" style="padding:18px"><b style="font-size:21px">設定新密碼</b><p class="sub" style="margin:4px 0 14px">${esc(ME?.email||'')}</p>
   <p id="authmsg" class="card" style="padding:10px 12px;margin:0 0 12px;border-color:var(--brand);color:var(--brandD);font-size:15px" ${authMsgText?'':'hidden'}>${esc(authMsgText)}</p>
@@ -611,7 +634,7 @@ function vOnboard(){
 function hydrateVideos(){
   if(!CLOUD)return;
   document.querySelectorAll('video[data-path]').forEach(async el=>{const p=el.dataset.path;el.removeAttribute('data-path');
-    try{const{data,error}=await sb.storage.from('videos').createSignedUrl(p,3600);if(!error&&data?.signedUrl){signed[p]=data.signedUrl;el.src=data.signedUrl}}catch(e){}});
+    try{const{data,error}=await sb.storage.from('videos').createSignedUrl(p,3600);if(!error&&data?.signedUrl){signed[p]=data.signedUrl;el.src=data.signedUrl+(el.dataset.thumb?'#t=0.1':'')}}catch(e){}});
 }
 
 /* ---------- 導覽 ---------- */
@@ -843,18 +866,30 @@ function exList(a,edit,sid){
   a.exercises.forEach((e,i)=>{
     if(exIsOpen(sid,i)){flush();out+=exBlock(a,i,edit,sid);return}
     const nv=(e.videos||[]).length;
-    run+=`<div class="exr" role="button" tabindex="0" data-act="exOpen" data-i="${i}"><span><b>${esc(e.name)}</b><span class="sum">${esc(setSum(e))}</span></span><span class="vc">${nv?'🎬 '+nv:''}</span><span class="go">›</span></div>`});
+    run+=`<div class="exr" role="button" tabindex="0" data-act="exOpen" data-i="${i}"><span><b>${esc(e.name)}</b><span class="sum">${esc(setSum(e))}</span></span><span class="vc">${nv?`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg> ${nv}<span class="sr"> 支影片</span>`:''}</span><span class="go">›</span></div>`});
   flush();return out}
 function exBlock(a,i,edit,sid){
   const e=a.exercises[i];
   const sets=edit?e.sets.map((t,j)=>`<div class="set"><span class="num">${j+1}</span><label><input inputmode="decimal" data-e="${i}" data-s="${j}" data-f="w" value="${esc(t.w)}" aria-label="重量"><em>kg</em></label><label><input inputmode="numeric" data-e="${i}" data-s="${j}" data-f="r" value="${esc(t.r)}" aria-label="次數"><em>下</em></label><button class="x" data-act="delSet" data-i="${i}" data-j="${j}" aria-label="刪除這組">−</button></div>`).join('')+`<button class="btn w s" data-act="addSet" data-i="${i}">＋ 再一組（複製上一組）</button>`
     :`<div class="rosets">${e.sets.filter(t=>(t.w!==''&&t.w!=null)||(t.r!==''&&t.r!=null)).map((t,j)=>`<div><span>第 ${j+1} 組</span>${esc(setTxt(t,true))}</div>`).join('')||'<div class="sub">沒有填組數</div>'}</div>`;
-  const vids=(e.videos||[]).map((v,k)=>`<figure><video controls playsinline preload="metadata" ${vsrc(v)?`src="${esc(vsrc(v))}"`:''} ${v.path&&!vsrc(v)?`data-path="${esc(v.path)}"`:''}></video><figcaption>${esc(v.by||'')}・${esc(v.name||'影片')}${v.temp?'（未存到雲端）':''}${edit||v.byRole===me()?` <button class="x" style="width:28px;height:28px;font-size:16px" data-act="delVid" data-i="${i}" data-k="${k}" aria-label="刪除影片">×</button>`:''}</figcaption></figure>`).join('');
-  return `<div class="card ex open"><header><b>${esc(e.name)}</b>${edit?`<button class="x" data-act="delEx" data-i="${i}" aria-label="刪除動作">×</button>`:''}</header>${sets}
-  ${vids?`<div class="vids">${vids}</div>`:''}<label class="vup" style="margin-top:8px">＋ 上傳這個動作的影片<input type="file" accept="video/*" data-vid="${i}"></label>
-  <footer><button class="btn ${edit?'p':''} s" data-act="exClose">${edit?'完成':'收起'}</button></footer></div>`;
+  const vids=(e.videos||[]).map((v,k)=>{const src=vsrc(v);return `<div class="vth"><button data-act="vPlay" data-i="${i}" data-k="${k}" aria-label="播放 ${esc(e.name)} 第 ${k+1} 支影片"><video muted playsinline preload="metadata" ${src?`src="${esc(src)}#t=0.1"`:''} ${v.path&&!src?`data-path="${esc(v.path)}" data-thumb="1"`:''}></video><span class="pl"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="rgba(255,255,255,.25)"/><path d="M10 8l6 4-6 4z" fill="#fff"/></svg></span></button><span>${esc(v.by||'')}${v.temp?'（未存到雲端）':''}</span></div>`}).join('');
+  const UP=`<button class="up" data-act="exClose" aria-label="收起"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>`;
+  return `<div class="card ex open"><header><b>${esc(e.name)}</b>${UP}</header>${sets}
+  <div class="vlab">影片${(e.videos||[]).length?` ${(e.videos||[]).length} 支`:''}</div>
+  <div class="vstrip">${vids}<label class="vadd">＋ 上傳${edit?'':'我的'}影片<input type="file" accept="video/*" data-vid="${i}" aria-label="上傳這個動作的影片"></label></div>
+  ${edit?`<footer><button class="btn s dg" data-act="delEx" data-i="${i}">刪除動作</button><button class="btn p s" data-act="exClose">完成</button></footer>`:''}</div>`;
 }
 const vsrc=v=>v.path?(signed[v.path]||''):v.id?'/_blob/'+v.id:(v.url||'');
+let VP=null;
+function vpList(){const[,a]=curAtt();const L=[];(a?.exercises||[]).forEach((e,i)=>(e.videos||[]).forEach((v,k)=>L.push({i,k})));return L}
+function vpClose(){VP=null;document.getElementById('vp')?.remove();document.body.style.overflow=''}
+function vpDraw(){document.getElementById('vp')?.remove();const[,a]=curAtt();const e=a?.exercises[VP?.i],v=e?.videos?.[VP.k];if(!v){vpClose();return}
+  const L=vpList(),pos=L.findIndex(x=>x.i===VP.i&&x.k===VP.k),src=vsrc(v),can=S.role==='coach'||v.byRole===me();
+  const d=document.createElement('div');d.id='vp';d.setAttribute('role','dialog');d.setAttribute('aria-label','播放影片');
+  d.innerHTML=`<header><span><b>${esc(e.name)}</b><small>${esc(v.by||'')}・第 ${pos+1} / ${L.length} 支</small></span><button class="vx" data-act="vpClose" aria-label="關閉影片">×</button></header>
+  <video controls autoplay playsinline preload="auto" ${src?`src="${esc(src)}"`:''} ${v.path&&!src?`data-path="${esc(v.path)}"`:''}></video>
+  <nav><button data-act="vpGo" data-d="-1" ${pos<=0?'disabled':''}>‹ 上一支</button><button data-act="vpGo" data-d="1" ${pos>=L.length-1?'disabled':''}>下一支 ›</button>${can?`<button class="vdel" data-act="delVid" data-i="${VP.i}" data-k="${VP.k}">刪除</button>`:''}</nav>`;
+  document.body.appendChild(d);document.body.style.overflow='hidden';hydrateVideos()}
 const curAtt=()=>{const s=S.sessions.find(x=>x.id===R.sid);if(!s)return[];const a=S.role==='coach'?s.attendees[Math.min(R.ai,s.attendees.length-1)]:s.attendees.find(x=>x.clientId===S.asClient);return[s,a]};
 
 function libChips(a,q=''){
@@ -1175,12 +1210,15 @@ ${link}
   quickEx:b=>addEx(b.dataset.n),
   exOpen:b=>{R.ex=+b.dataset.i;R.exSid=R.sid;render()},
   exClose:()=>{R.ex=null;render()},
+  vPlay:b=>{VP={i:+b.dataset.i,k:+b.dataset.k};vpDraw()},
+  vpClose:()=>vpClose(),
+  vpGo:b=>{const L=vpList(),p=L.findIndex(x=>x.i===VP.i&&x.k===VP.k),n=L[p+(+b.dataset.d)];if(n){VP=n;vpDraw()}},
   manageLib:fLib,
   libDel:b=>{S.exLib.splice(+b.dataset.i,1);save();render();fLib()},
   delEx:b=>{curAtt()[1].exercises.splice(+b.dataset.i,1);R.ex=null;save();render()},
   addSet:b=>{const e=curAtt()[1].exercises[+b.dataset.i],l=e.sets[e.sets.length-1];e.sets.push(l?{...l}:{w:'',r:''});save();render()},
   delSet:b=>{curAtt()[1].exercises[+b.dataset.i].sets.splice(+b.dataset.j,1);save();render()},
-  delVid:b=>{const vs=curAtt()[1].exercises[+b.dataset.i].videos,v=vs[+b.dataset.k];vs.splice(+b.dataset.k,1);if(CLOUD&&v?.path)sb.storage.from('videos').remove([v.path]).catch(()=>{});save();render()},
+  delVid:b=>{vpClose();const vs=curAtt()[1].exercises[+b.dataset.i].videos,v=vs[+b.dataset.k];vs.splice(+b.dataset.k,1);if(CLOUD&&v?.path)sb.storage.from('videos').remove([v.path]).catch(()=>{});save();render()},
   reqOk:b=>{const r=S.requests.find(x=>x.id===b.dataset.id);{const cf=clash(r.date,r.time,60,null);if(cf){toast(`這個時間跟 ${cf} 重疊，請先調整或婉拒`);return}}const last=cAtts(r.clientId).sort((x,y)=>key(x.s)<key(y.s)?1:-1)[0]?.s;
     S.sessions.push({id:uid(),date:r.date,time:r.time,dur:60,venue:last?.venue||S.settings.venues[0]||'',venueId:last?.venueId||null,venueFee:last?.venueFee??S.settings.fee,log:[{t:Date.now(),who:S.settings.coach,text:'教練確認學員的預約申請'}],attendees:[{clientId:r.clientId,st:'booked',packageId:null,note:'',exercises:[]}]});
     r.status='ok';sysMsg(r.clientId,`教練已確認你 ${fmtD(r.date)} ${r.time} 的預約`);save();render();toast('已確認並排入課表')},
