@@ -504,7 +504,7 @@ async function cloudLoad(){
     S.clients=cs.map(r=>({...r.data,id:r.id,note:(cp.find(x=>x.client_id===r.id)||{}).note||'',inviteCode:r.invite_code||null,linked:!!r.user_id}));
     S.packages=ps.map(r=>r.data);S.sessions=ss.map(r=>r.data);S.requests=rq.map(r=>r.data);
     S.messages=ms.map(r=>r.data).sort((a,b)=>a.t-b.t);S.feed=fd.map(r=>r.data);
-    const mv=await sb.from('venue_coaches').select('*,venues(name,settings)').eq('coach_id',u);GCM={};
+    const mv=await sb.from('venue_coaches').select('*,venues(name,settings)').eq('coach_id',u);GCM={};GCMP={};
     const cu=await sb.from('client_users').select('client_id,member_id,user_id');S.cu=cu.error?[]:(cu.data||[]);
     S.myVenues=mv.error?[]:(mv.data||[]);
     COACH=u;
@@ -578,7 +578,7 @@ function vAuth(){
     ${m==='up'?pwField('pw2','再輸入一次密碼','new-password'):''}
     <button class="btn p">${m==='up'?'註冊':'登入'}</button>
     ${m==='in'?'<button type="button" class="btn" data-act="authM" data-m="forgot" style="border:0;background:none;color:var(--brandD)">忘記密碼？</button>':''}</form>`;
-  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14a</p></div>`;
+  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14b</p></div>`;
 }
 function vReset(){return `<div class="card" style="padding:18px"><b style="font-size:21px">設定新密碼</b><p class="sub" style="margin:4px 0 14px">${esc(ME?.email||'')}</p>
   <p id="authmsg" class="card" style="padding:10px 12px;margin:0 0 12px;border-color:var(--brand);color:var(--brandD);font-size:15px" ${authMsgText?'':'hidden'}>${esc(authMsgText)}</p>
@@ -1584,8 +1584,8 @@ const GST={booked:['已報名',''],done:['到課','done'],noshow:['未到・扣�
 /* 教練：被指派的團課 */
 function gcmGet(ym){if(!CLOUD||S.role!=='coach')return[];
   if(GCM[ym]===undefined){GCM[ym]=null;const e=ym+'-'+pad(new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate());
-    sb.rpc('coach_group_classes',{p_from:ym+'-01',p_to:e}).then(({data})=>{GCM[ym]=data||[];if((data||[]).length)render()})}
-  return GCM[ym]||[]}
+    sb.rpc('coach_group_classes',{p_from:ym+'-01',p_to:e}).then(({data})=>{const v=data||[],ch=JSON.stringify(v)!==JSON.stringify(GCMP[ym]||[]);GCM[ym]=v;GCMP[ym]=v;if(ch)render()})}
+  return GCM[ym]||GCMP[ym]||[]}
 const gDay=d=>gcmGet(d.slice(0,7)).filter(g=>g.date===d);
 function gccCards(d){
   if(!CLOUD||S.role!=='coach')return'';
@@ -1790,7 +1790,7 @@ Object.assign(ACT,{
 });
 
 /* 報表（教練）：自己收費的學員扣場地費；場館學員依合約 % 領授課費；團課依實到人數 */
-let GCM={};
+let GCM={},GCMP={};  /* GCMP：上一次拿到的團課，重新載入時先顯示它，避免畫面閃一下 */
 const tierPct=(tiers,n)=>{const t=(tiers||[]).find(t=>n>=+t.lo&&(t.hi==null||t.hi===''||n<=+t.hi));return t?+t.pct:0};
 const vContract=vid=>(S.myVenues||[]).find(x=>x.venue_id===vid);
 function month(ym){
