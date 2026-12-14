@@ -248,9 +248,37 @@ h2 small{font-size:13px;color:var(--mute);font-weight:400}
 <datalist id="venues"></datalist><datalist id="exlib"></datalist>
 </div>
 
+<script>
+/* 搬家：舊網址（GitHub Pages）自動跳到新網址，順便帶走手機上的小設定（已讀、上次選的教練／場館、行事曆檢視）。
+   不帶登入資訊、不帶學員資料；資料本來就在雲端，登入同一個帳號就會出現。 */
+(function(){
+  var NEW='https://repora-tw.pages.dev/',K='coachbook.v1',OK=/^coachbook\.v1\.(reads|mode|client|venue|member)\.[0-9a-f-]{36}$|^coachbook\.v1\.cal$/;
+  var b64=function(t){return btoa(unescape(encodeURIComponent(t))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+  var unb64=function(t){t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';return decodeURIComponent(escape(atob(t)))};
+  if(location.hostname==='jessieysc.github.io'){
+    var keep={},had=false;try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(OK.test(k))keep[k]=localStorage.getItem(k)}}catch(e){}
+    var go=function(){var q=location.search||'';location.replace(NEW+q+'#mv='+b64(JSON.stringify({k:keep,p:had?1:0})))};
+    document.documentElement.innerHTML='<body style="font-family:sans-serif;text-align:center;padding:40vh 20px 0;color:#555">教練手帳搬到新網址了，正在帶你過去…</body>';
+    // 舊網址的通知訂閱取消掉，免得新舊網址各跳一次
+    try{if('serviceWorker' in navigator){var t=setTimeout(go,2000);navigator.serviceWorker.getRegistration().then(function(r){return r&&r.pushManager?r.pushManager.getSubscription():null}).then(function(s){if(s){had=true;return s.unsubscribe()}}).catch(function(){}).then(function(){clearTimeout(t);go()})}else go()}catch(e){go()}
+    window.__MOVED=true;return;
+  }
+  var h=location.hash||'';
+  if(h.indexOf('#mv=')===0){
+    try{var d=JSON.parse(unb64(h.slice(4)));var ks=d.k||{};
+      for(var k in ks){if(!OK.test(k)||typeof ks[k]!=='string')continue;
+        if(/\.reads\./.test(k)){var a={},c={};try{a=JSON.parse(ks[k])||{}}catch(e){}try{c=JSON.parse(localStorage.getItem(k)||'{}')||{}}catch(e){}
+          ['coach','client'].forEach(function(w){c[w]=c[w]||{};var x=a[w]||{};for(var id in x){var v=+x[id]||0;if(v>(+c[w][id]||0))c[w][id]=v}});localStorage.setItem(k,JSON.stringify(c))}
+        else if(localStorage.getItem(k)==null)localStorage.setItem(k,ks[k])}
+      localStorage.setItem(K+'.moved',d.p?'push':'1');
+    }catch(e){}
+    history.replaceState(null,'',location.pathname+location.search);
+  }
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
-{
+if(!window.__MOVED){
 const KEY='coachbook.v1';
 /* 雲端設定：Supabase 專案網址與公開金鑰（anon key 可以公開，權限由資料庫規則把關） */
 const SB_URL='https://daxcwkgpkqkjypqkzlwu.supabase.co',SB_KEY='sb_publishable_d5-CNfjgE0Kt_N498V5atQ_BSSIaRRe';
@@ -517,12 +545,16 @@ function scheduleReload(ms=900){clearTimeout(reloadTmr);reloadTmr=setTimeout(asy
   try{const r=await cloudLoad();if(r==='ready'){VCAL={};VSTU=null;VMEM=null;MCL={};GCM={};render()}}catch(e){console.warn(e);setSync('連線中斷，稍後重試')}},ms)}
 function subscribe(){try{chan&&sb.removeChannel(chan)}catch(e){}
   chan=sb.channel('cb-'+ME.id).on('postgres_changes',{event:'*',schema:'public'},()=>scheduleReload()).subscribe()}
+function movedNote(){let m=null;try{m=localStorage.getItem(KEY+'.moved')}catch(e){}if(!m)return;try{localStorage.removeItem(KEY+'.moved');localStorage.removeItem(KEY+'.noInstall')}catch(e){}
+  sheet(`${H('網址換新了')}<p style="margin:0 0 10px;line-height:1.7">教練手帳的新網址是 <b>repora-tw.pages.dev</b>。你的課表、學員和紀錄都在，跟原本一樣。</p>
+  <div class="card" style="padding:12px 14px;line-height:1.8">請做兩件事：<br>1. 刪掉手機桌面上舊的圖示，用這個新網址重新「加到主畫面」<br>2. ${m==='push'?'到「設定」或「我的」重新開啟通知（舊網址的通知已經關掉，避免跳兩次）':'想收通知的話，到「設定」或「我的」開啟通知'}</div>
+  <button class="btn p w" data-act="close" style="margin-top:12px">知道了</button>`)}
 async function enterApp(){
   AUTH='loading';render();
   try{const r=await cloudLoad();AUTH=r;
     if(r==='ready'){subscribe();Object.assign(R,{tab:S.role==='venue'?'vcal':S.role==='member'?'mclass':S.role==='coach'?'today':'home',cid:null,sid:null,chat:null,vc:null,vcal:null,gc:null});hist=[];setSync('已連線雲端');
       const go=new URLSearchParams(location.search).get('go');if(go){history.replaceState(null,'',location.pathname);R.tab=go;render()}
-      pushSync();
+      pushSync();movedNote();
       const vcode=new URLSearchParams(location.search).get('venue');
       if(vcode&&S.role==='coach'){history.replaceState(null,'',location.pathname);rpc('join_venue',{p_code:vcode},'已加入場館，等場館設定合約後就能簽署')}}}
   catch(e){console.warn(e);
@@ -546,7 +578,7 @@ function vAuth(){
     ${m==='up'?pwField('pw2','再輸入一次密碼','new-password'):''}
     <button class="btn p">${m==='up'?'註冊':'登入'}</button>
     ${m==='in'?'<button type="button" class="btn" data-act="authM" data-m="forgot" style="border:0;background:none;color:var(--brandD)">忘記密碼？</button>':''}</form>`;
-  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-13h</p></div>`;
+  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14a</p></div>`;
 }
 function vReset(){return `<div class="card" style="padding:18px"><b style="font-size:21px">設定新密碼</b><p class="sub" style="margin:4px 0 14px">${esc(ME?.email||'')}</p>
   <p id="authmsg" class="card" style="padding:10px 12px;margin:0 0 12px;border-color:var(--brand);color:var(--brandD);font-size:15px" ${authMsgText?'':'hidden'}>${esc(authMsgText)}</p>
