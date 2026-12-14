@@ -406,7 +406,7 @@ if(!S)S=blank();
 function localSave(){try{localStorage.setItem(LKEY,JSON.stringify(S));if(ME&&S.reads)localStorage.setItem(KEY+'.reads.'+ME.id,JSON.stringify(S.reads))}catch(e){}}
 function myReads(){const r={coach:{},client:{}};let st=null;try{st=JSON.parse(localStorage.getItem(KEY+'.reads.'+ME.id)||'null')}catch(e){}
   for(const src of [st,S&&S.reads])if(src)for(const w of ['coach','client'])for(const[k,v]of Object.entries(src[w]||{}))r[w][k]=Math.max(r[w][k]||0,+v||0);return r}
-function save(){VCAL={};S.updated=Date.now();localSave();clearTimeout(tmr);tmr=setTimeout(CLOUD?cloudPush:flush,CLOUD?400:700)}
+function save(){VCAL={};S.updated=Date.now();localSave();if(CLOUD)trackPending();clearTimeout(tmr);tmr=setTimeout(CLOUD?cloudPush:flush,CLOUD?400:700)}
 async function flush(){
   if(!dbRef)return;
   if(writing){again=true;return}
@@ -471,6 +471,92 @@ function slog(s,text){s.log=s.log||[];s.log.push({t:Date.now(),who:S.role==='coa
 /* ---------- 雲端（Supabase） ---------- */
 const TBL=['coaches','clients','client_private','packages','sessions','requests','messages','feed'];
 let snap={},pushing=false,pushAgain=false,reloadTmr=null,chan=null;
+/* 待同步：還沒上傳到雲端的修改先記在手機裡（pend），打開 App 或背景更新時「先上傳、再下載」，雲端的舊資料不會蓋掉它們。
+   每筆資料有版本號（srev）；上傳時雲端已被別人改過，就把兩邊的修改合併（merge3）再存，不會整筆互相覆蓋。 */
+const REVT=['sessions','clients','packages','requests'];
+let srev={},pend={},pdel={},REVS={};
+const PKEY=()=>KEY+'.pend.'+ME.id,SKEY=()=>KEY+'.snap.'+ME.id+'.'+S.role;
+function pendLoad(){try{const o=JSON.parse(localStorage.getItem(PKEY())||'null');pend=o?.pend||{};pdel=o?.pdel||{}}catch(e){pend={};pdel={}}}
+function pendSave(){try{localStorage.setItem(PKEY(),JSON.stringify({pend,pdel}))}catch(e){}}
+function snapSave(){try{localStorage.setItem(SKEY(),JSON.stringify({snap,srev}))}catch(e){}}
+const npend=()=>Object.values(pend).reduce((n,o)=>n+Object.keys(o).length,0)+Object.values(pdel).reduce((n,a)=>n+a.length,0);
+const jeq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),isObj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+function akey(x){if(!isObj(x))return null;for(const k of ['id','clientId','path','t','name'])if(x[k]!=null&&x[k]!=='')return k+':'+x[k];return null}
+function merge3(b,m,t){
+  if(jeq(m,b))return t;if(jeq(t,b)||jeq(m,t))return m;
+  if(isObj(m)&&isObj(t)){const bb=isObj(b)?b:{},o={};
+    for(const k of new Set([...Object.keys(m),...Object.keys(t)])){const im=k in m,it=k in t,ib=k in bb;
+      if(im&&it)o[k]=merge3(bb[k],m[k],t[k]);else if(im){if(!(ib&&jeq(m[k],bb[k])))o[k]=m[k]}else if(!(ib&&jeq(t[k],bb[k])))o[k]=t[k]}
+    return o}
+  if(Array.isArray(m)&&Array.isArray(t)){const bb=Array.isArray(b)?b:[],keyed=a=>{const ks=a.map(akey);return ks.every(k=>k)&&new Set(ks).size===ks.length?ks:null};
+    const km=keyed(m),kt=keyed(t),kb=keyed(bb);
+    if(km&&kt&&kb){const B=new Map(bb.map((x,i)=>[kb[i],x])),T=new Map(t.map((x,i)=>[kt[i],x])),M=new Set(km),out=[];
+      m.forEach((x,i)=>{const k=km[i];if(T.has(k))out.push(merge3(B.get(k),x,T.get(k)));else if(!(B.has(k)&&jeq(x,B.get(k))))out.push(x)});
+      t.forEach((x,i)=>{const k=kt[i];if(!M.has(k)&&!(B.has(k)&&jeq(x,B.get(k))))out.push(x)});
+      return out}}
+  return m}
+function trackPending(){if(!CLOUD||AUTH!=='ready'||!ME||(S.role!=='coach'&&S.role!=='client'))return;
+  const cur=rowsOf();let ch=false;
+  for(const t of TBL){const rows=cur[t]||{},old=snap[t]||{};pend[t]=pend[t]||{};
+    for(const id in rows){const js=JSON.stringify(rows[id]),e=pend[t][id];
+      if(old[id]!==js){if(!e||JSON.stringify(e.row)!==js){pend[t][id]={row:JSON.parse(js),base:e?e.base:(old[id]??null),rev:e?e.rev:(srev[t]?.[id]??null),role:S.role,cid:S.asClient};ch=true}}
+      else if(e&&e.role===S.role){delete pend[t][id];ch=true}}
+    if(S.role==='coach')for(const id in old)if(!(id in rows)&&!(pdel[t]||[]).includes(id)){(pdel[t]=pdel[t]||[]).push(id);delete pend[t][id];ch=true}
+    if(!Object.keys(pend[t]).length)delete pend[t]}
+  if(ch)pendSave()}
+const pickKeys=(o,ks)=>{const r={};ks.forEach(k=>r[k]=o[k]);return r};
+async function revOf(t,id){const g=await sb.from(t).select('rev').eq(t==='client_private'?'client_id':'id',id).maybeSingle();return g.data?.rev??null}
+async function pushRow(t,id,e){const ck=r=>{if(r.error)throw r.error;return r};
+  if(e.role==='coach'){
+    if(!REVT.includes(t)){ck(await sb.from(t).upsert(e.row));return{row:e.row}}
+    if(e.rev==null){ck(await sb.from(t).upsert(e.row));return{row:e.row,rev:await revOf(t,id)}}
+    let row=e.row,rev=e.rev,base=e.base?JSON.parse(e.base):null,merged=false;
+    for(let k=0;k<5;k++){
+      const r=ck(await sb.from(t).update(row).eq('id',id).eq('rev',rev).select('rev'));
+      if(r.data&&r.data.length)return{row,rev:r.data[0].rev,merged};
+      const cur=ck(await sb.from(t).select('*').eq('id',id).maybeSingle());
+      if(!cur.data){ck(await sb.from(t).upsert(row));return{row,rev:await revOf(t,id),merged}}
+      const theirs=pickKeys(cur.data,Object.keys(row));row=merge3(base,row,theirs);base=theirs;rev=cur.data.rev;merged=true}
+    throw new Error('資料一直被同時修改，稍後再試');
+  }
+  const cid=e.cid;
+  if(t==='sessions'){let data=e.row.data,rev=e.rev,base=e.base?JSON.parse(e.base).data:null,merged=false;
+    for(let k=0;k<5;k++){
+      const r=await sb.rpc('student_save_session',{p_id:id,p_data:data,p_client_ids:[],p_rev:rev});
+      if(!r.error){const row={id,data};return{row,rev:await revOf('sessions',id),merged}}
+      if(!/conflict/.test(r.error.message||''))throw r.error;
+      const cur=ck(await sb.from('sessions').select('*').eq('id',id).maybeSingle());if(!cur.data)return{row:e.row,gone:true};
+      data=merge3(base,data,cur.data.data);base=cur.data.data;rev=cur.data.rev;merged=true}
+    throw new Error('資料一直被同時修改，稍後再試')}
+  const r=e.row;
+  if(t==='clients')ck(await sb.rpc('student_set_client',{p_client:cid,p_health:r.health,p_metrics:r.metrics}));
+  else if(t==='requests')ck(await sb.rpc('student_add_request',{p_id:r.id,p_client:cid,p_data:r.data}));
+  else if(t==='feed')ck(await sb.rpc('student_add_feed',{p_id:r.id,p_client:cid,p_data:r.data}));
+  else if(t==='messages'){const x=await sb.from('messages').insert(r);if(x.error&&x.error.code!=='23505')throw x.error}
+  return{row:r}}
+function applyRow(t,row,e){if(S.role!==e.role||(e.role==='client'&&S.asClient!==e.cid))return;row=row&&JSON.parse(JSON.stringify(row));
+  const put=(arr,ent)=>{const i=arr.findIndex(x=>x.id===ent.id);if(i>=0)arr[i]=ent;else arr.push(ent)};
+  if(t==='sessions'){if(!row){S.sessions=S.sessions.filter(x=>x.id!==e.row.id);return}put(S.sessions,row.data)}
+  else if(t==='packages'&&row)put(S.packages,row.data);
+  else if(t==='requests'&&row)put(S.requests,row.data);
+  else if(t==='clients'&&row&&e.role==='coach'){const o=S.clients.find(x=>x.id===row.id)||{};put(S.clients,{...row.data,id:row.id,note:o.note||'',inviteCode:row.invite_code||o.inviteCode||null,linked:!!o.linked})}
+  localSave()}
+async function flushPending(){let merged=false;
+  for(const t of TBL){for(const id of Object.keys(pend[t]||{})){const e=pend[t][id];setSync('同步中…');
+      const res=await pushRow(t,id,e);
+      if(res.gone){if(snap[t])delete snap[t][id];delete pend[t][id];applyRow(t,null,e);merged=true;if(!Object.keys(pend[t]).length)delete pend[t];pendSave();continue}
+      (snap[t]=snap[t]||{})[id]=JSON.stringify(res.row);if(res.rev!=null)(srev[t]=srev[t]||{})[id]=res.rev;
+      const ne=pend[t][id];
+      if(res.merged){merged=true;
+        /* 雲端被別人改過、已經合併：把合併結果放回畫面；上傳途中又改了的，再合併一次 */
+        if(ne&&ne!==e){ne.row=merge3(e.row,ne.row,res.row);ne.base=snap[t][id];ne.rev=srev[t]?.[id]??null;applyRow(t,ne.row,e)}
+        else{delete pend[t][id];applyRow(t,res.row,e)}}
+      else if(ne===e)delete pend[t][id];else if(ne){ne.base=snap[t][id];ne.rev=srev[t]?.[id]??null}
+      if(!Object.keys(pend[t]).length)delete pend[t];pendSave()}
+    const del=pdel[t]||[];if(del.length){const r=await sb.from(t).delete().in(t==='client_private'?'client_id':'id',del);if(r.error)throw r.error;
+      del.forEach(id=>{if(snap[t])delete snap[t][id]});delete pdel[t];pendSave()}}
+  if(ME&&S&&(S.role==='coach'||S.role==='client'))snapSave();
+  return merged}
 const genCode=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';const r=crypto.getRandomValues(new Uint8Array(6));r.forEach(x=>s+=a[x%a.length]);return s};
 const byId=(arr,f)=>{const o={};arr.forEach(x=>{const r=f(x);if(r)o[r.id??r.client_id]=r});return o};
 function rowsOf(){
@@ -493,7 +579,7 @@ function rowsOf(){
   }
   return o;
 }
-function takeSnap(){const o=rowsOf();snap={};for(const t in o){snap[t]={};for(const id in o[t])snap[t][id]=JSON.stringify(o[t][id])}}
+function takeSnap(){const o=rowsOf();snap={};for(const t in o){snap[t]={};for(const id in o[t])snap[t][id]=JSON.stringify(o[t][id])}srev=REVS;REVS={};if(ME&&(S.role==='coach'||S.role==='client'))snapSave()}
 async function writeRows(t,rows){
   const ck=r=>{if(r.error)throw r.error};
   if(S.role==='coach'){
@@ -514,20 +600,13 @@ async function cloudPush(){
   if(!CLOUD||AUTH!=='ready')return;
   if(pushing){pushAgain=true;return}
   pushing=true;
-  try{
-    const cur=rowsOf();
-    for(const t of TBL){const rows=cur[t];if(!rows)continue;const old=snap[t]||(snap[t]={});
-      const up=Object.keys(rows).filter(id=>old[id]!==JSON.stringify(rows[id]));
-      if(up.length){setSync('同步中…');await writeRows(t,up.map(id=>rows[id]));up.forEach(id=>old[id]=JSON.stringify(rows[id]))}
-      if(S.role==='coach'){const del=Object.keys(old).filter(id=>!(id in rows));
-        if(del.length){const r=await sb.from(t).delete().in(t==='client_private'?'client_id':'id',del);if(r.error)throw r.error;del.forEach(id=>delete old[id])}}
-    }
-    setSync('已同步');
-  }catch(e){console.warn(e);setSync('同步失敗，5 秒後重試');setTimeout(cloudPush,5000)}
+  try{trackPending();const merged=await flushPending();setSync(npend()?'同步中…':'已同步');if(merged){if(!busyUI())render();scheduleReload(300)}if(npend())pushAgain=true}
+  catch(e){console.warn(e);const n=npend();setSync(n?`還有 ${n} 筆沒同步，網路恢復後會自動上傳`:'同步失敗，5 秒後重試');setTimeout(cloudPush,5000)}
   pushing=false;if(pushAgain){pushAgain=false;cloudPush()}
 }
 async function cloudLoad(){
   const u=ME.id,q=(t,k,v)=>sb.from(t).select('*').eq(k,v);
+  pendLoad();if(npend()){trackPending();await flushPending()}
   const reads=myReads();
   const va=await sb.from('venue_admins').select('venue_id').eq('user_id',u);if(va.error)throw va.error;
   VEN=(va.data||[]).map(r=>r.venue_id);
@@ -540,7 +619,7 @@ async function cloudLoad(){
   if(co.data){
     const rs=await Promise.all(['clients','client_private','packages','sessions','requests','messages','feed'].map(t=>q(t,'coach_id',u)));
     rs.forEach(r=>{if(r.error)throw r.error});
-    const[cs,cp,ps,ss,rq,ms,fd]=rs.map(r=>r.data||[]);
+    const[cs,cp,ps,ss,rq,ms,fd]=rs.map(r=>r.data||[]);const rv=a=>Object.fromEntries(a.map(r=>[r.id,r.rev??0]));REVS={clients:rv(cs),packages:rv(ps),sessions:rv(ss),requests:rv(rq)};
     S=blank({...blankSettings(),...(co.data.settings||{})});S.exLib=co.data.exlib||[];S.role='coach';S.reads=reads;
     S.clients=cs.map(r=>({...r.data,id:r.id,note:(cp.find(x=>x.client_id===r.id)||{}).note||'',inviteCode:r.invite_code||null,linked:!!r.user_id}));
     S.packages=ps.map(r=>r.data);S.sessions=ss.map(r=>r.data);S.requests=rq.map(r=>r.data);
@@ -559,14 +638,14 @@ async function cloudLoad(){
     const pub=await sb.rpc('coach_public',{p_client:c.id});if(pub.error)throw pub.error;
     const rs=await Promise.all([q('packages','client_id',c.id),sb.from('sessions').select('*'),q('requests','client_id',c.id),q('messages','client_id',c.id)]);
     rs.forEach(r=>{if(r.error)throw r.error});
-    const[ps,ss,rq,ms]=rs.map(r=>r.data||[]);const P=pub.data||{};
+    const[ps,ss,rq,ms]=rs.map(r=>r.data||[]);const P=pub.data||{};REVS={sessions:Object.fromEntries(ss.map(r=>[r.id,r.rev??0]))};
     S=blank({...blankSettings(),coach:P.coach||'教練',slots:P.slots||blankSettings().slots,dayslots:P.dayslots||{},quiet:P.quiet||['22:00','08:00']});
     S.role='client';S.asClient=c.id;S.reads=reads;S.busy=P.busy||[];
     S.meMember=(myu.data||[])[0]?.member_id||null;S.meName=((c.data?.members||[]).find(m=>m.id===S.meMember)||{}).name||c.data?.name||'';
     S.clients=[{...c.data,id:c.id}];S.packages=ps.map(r=>r.data);S.sessions=ss.map(r=>r.data);S.requests=rq.map(r=>r.data);
     S.messages=ms.map(r=>r.data).sort((a,b)=>a.t-b.t);
   }
-  takeSnap();LKEY=KEY+'.cloud.'+u;localSave();return'ready';
+  takeSnap();LKEY=KEY+'.cloud.'+u;localSave();if(npend())setTimeout(cloudPush,50);return'ready';
 }
 const getMode=()=>{try{return localStorage.getItem(KEY+'.mode.'+ME.id)||''}catch(e){return''}};
 function setMode(m){try{localStorage.setItem(KEY+'.mode.'+ME.id,m)}catch(e){}hist=[];R.vc=null;enterApp()}
@@ -599,7 +678,7 @@ async function enterApp(){
       const vcode=new URLSearchParams(location.search).get('venue');
       if(vcode&&S.role==='coach'){history.replaceState(null,'',location.pathname);rpc('join_venue',{p_code:vcode},'已加入場館，等場館設定合約後就能簽署')}}}
   catch(e){console.warn(e);
-    try{const c=JSON.parse(localStorage.getItem(KEY+'.cloud.'+ME.id)||'null');if(c){S=c;takeSnap();AUTH='ready';setSync('目前離線，顯示上次的資料')}else{AUTH='out';authMsgText='連線失敗：'+(e.message||'請檢查網路')}}catch(_){AUTH='out'}}
+    try{const c=JSON.parse(localStorage.getItem(KEY+'.cloud.'+ME.id)||'null');if(c){S=c;LKEY=KEY+'.cloud.'+ME.id;let sv=null;try{sv=JSON.parse(localStorage.getItem(SKEY())||'null')}catch(_){}if(sv){snap=sv.snap||{};srev=sv.srev||{}}else takeSnap();pendLoad();AUTH='ready';setSync(npend()?`目前離線，有 ${npend()} 筆等網路恢復後上傳`:'目前離線，顯示上次的資料');setTimeout(cloudPush,5000)}else{AUTH='out';authMsgText='連線失敗：'+(e.message||'請檢查網路')}}catch(_){AUTH='out'}}
   render();
 }
 let authMsgText='';
@@ -619,7 +698,7 @@ function vAuth(){
     ${m==='up'?pwField('pw2','再輸入一次密碼','new-password'):''}
     <button class="btn p">${m==='up'?'註冊':'登入'}</button>
     ${m==='in'?'<button type="button" class="btn" data-act="authM" data-m="forgot" style="border:0;background:none;color:var(--brandD)">忘記密碼？</button>':''}</form>`;
-  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14i</p></div>`;
+  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14j</p></div>`;
 }
 function vReset(){return `<div class="card" style="padding:18px"><b style="font-size:21px">設定新密碼</b><p class="sub" style="margin:4px 0 14px">${esc(ME?.email||'')}</p>
   <p id="authmsg" class="card" style="padding:10px 12px;margin:0 0 12px;border-color:var(--brand);color:var(--brandD);font-size:15px" ${authMsgText?'':'hidden'}>${esc(authMsgText)}</p>
