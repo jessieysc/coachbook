@@ -580,7 +580,7 @@ function vAuth(){
     ${m==='up'?pwField('pw2','再輸入一次密碼','new-password'):''}
     <button class="btn p">${m==='up'?'註冊':'登入'}</button>
     ${m==='in'?'<button type="button" class="btn" data-act="authM" data-m="forgot" style="border:0;background:none;color:var(--brandD)">忘記密碼？</button>':''}</form>`;
-  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14d</p></div>`;
+  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14e</p></div>`;
 }
 function vReset(){return `<div class="card" style="padding:18px"><b style="font-size:21px">設定新密碼</b><p class="sub" style="margin:4px 0 14px">${esc(ME?.email||'')}</p>
   <p id="authmsg" class="card" style="padding:10px 12px;margin:0 0 12px;border-color:var(--brand);color:var(--brandD);font-size:15px" ${authMsgText?'':'hidden'}>${esc(authMsgText)}</p>
@@ -1623,7 +1623,7 @@ function gcForm(g){
   <div class="two"><label>日期<input type="date" name="date" value="${esc(g?.date||R.vday||today())}"></label><label>時間<input type="time" name="time" value="${esc(g?.time||'19:00')}"></label></div>
   <div class="two"><label>人數上限<input name="cap" type="number" inputmode="numeric" min="1" value="${esc(g?.capacity||10)}"></label><label>長度（分鐘）<input name="dur" type="number" inputmode="numeric" value="${esc(g?.dur||60)}"></label></div>
   <label>指派教練<select name="coach"><option value="">先不指派</option>${co.map(c=>`<option value="${esc(c.coach_id)}" ${g?.coach_id===c.coach_id?'selected':''}>${esc(c.coach_name)}</option>`).join('')}</select></label>
-  <label class="chk"><input type="checkbox" name="showc" value="1" ${g?.show_coach?'checked':''}>顯示教練</label>
+  <label class="chk"><input type="checkbox" name="showc" value="1" ${g?.show_coach?'checked':''}><span>顯示教練 <span style="color:var(--mute);font-size:13px">（學員報名時看得到是哪位教練）</span></span></label>
   <div><b style="color:var(--ink)">教練課費（依實到人數）</b><p class="note" style="margin:2px 0 8px">實到人數落在哪一級，這堂就付教練那個金額。最後一級上限可留空。</p>
   <div id="gtiers" style="display:grid;gap:8px">${tiers.map(gtRow).join('')}</div>
   <button type="button" class="btn s" data-act="gtAdd" style="margin-top:8px">＋ 新增一級</button></div>
