@@ -190,6 +190,8 @@ h2 small{font-size:13px;color:var(--mute);font-weight:400}
 .chips.dsl button.on{background:var(--brand);color:#fff;border:1px solid var(--brand)}
 .f{display:grid;gap:12px}
 .f label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+label.chk,.f label.chk{display:flex;align-items:center;justify-content:flex-start;gap:10px;color:var(--ink);font-size:15px;cursor:pointer}
+label.chk input,.f label.chk input{width:22px;height:22px;min-height:0;padding:0;margin:0;flex:none;accent-color:var(--brand)}
 .f input,.f select,.f textarea{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px 12px;font-size:16px;color:var(--ink);width:100%}
 .f textarea{min-height:90px;resize:vertical}
 .ck{display:flex!important;flex-wrap:wrap;gap:8px}
@@ -578,7 +580,7 @@ function vAuth(){
     ${m==='up'?pwField('pw2','再輸入一次密碼','new-password'):''}
     <button class="btn p">${m==='up'?'註冊':'登入'}</button>
     ${m==='in'?'<button type="button" class="btn" data-act="authM" data-m="forgot" style="border:0;background:none;color:var(--brandD)">忘記密碼？</button>':''}</form>`;
-  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14c</p></div>`;
+  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14d</p></div>`;
 }
 function vReset(){return `<div class="card" style="padding:18px"><b style="font-size:21px">設定新密碼</b><p class="sub" style="margin:4px 0 14px">${esc(ME?.email||'')}</p>
   <p id="authmsg" class="card" style="padding:10px 12px;margin:0 0 12px;border-color:var(--brand);color:var(--brandD);font-size:15px" ${authMsgText?'':'hidden'}>${esc(authMsgText)}</p>
@@ -1393,7 +1395,7 @@ function vVSet(){
   <form class="card f" data-form="vset" style="padding:14px"><label>場館名稱<input name="name" value="${esc(S.venue.name)}"></label><button class="btn p">儲存</button></form>
   <h2>團課設定</h2>
   <form class="card f" data-form="vgset" style="padding:14px"><label>學員取消團課的期限（上課前幾小時，超過就扣堂）<input name="ch" type="number" inputmode="numeric" min="0" value="${esc(S.venue.settings?.groupCancelHours??12)}"></label>
-  <label class="row" style="gap:10px;color:var(--ink);font-size:15px"><input type="checkbox" name="cnt" value="1" ${S.venue.settings?.groupCountsInTier?'checked':''} style="width:22px;height:22px;accent-color:var(--brand)">團課堂數也算進教練一對一授課費 % 級距的堂數</label>
+  <label class="chk"><input type="checkbox" name="cnt" value="1" ${S.venue.settings?.groupCountsInTier?'checked':''}>團課堂數也算進教練一對一授課費 % 級距的堂數</label>
   <p class="note" style="margin:-4px 0 0">團課本身依實到人數付固定金額。勾選後，教練當月上的團課堂數會加進級距的堂數，讓他比較容易達到較高的 %。</p>
   <button class="btn p">儲存</button></form>
   <h2>學員邀請碼（團課）</h2>
@@ -1426,7 +1428,7 @@ function cvSheet(c){
   <div><span class="sub">合約期間</span><br><b>${vDates(c)}</b></div>
   <div class="terms">合約條款（之後補上）</div>
   <div><b>授課費級距（場館學員・整月適用）</b>${tierTable(c.tiers)}<p class="note" style="margin:4px 0 0">當月幫場館學員上的總堂數落在哪一級，整個月的場館學員課都用那個 % 計算授課費。</p></div>
-  ${pend?`<label class="row" style="gap:10px;font-size:15px"><input type="checkbox" id="cvAgree" style="width:22px;height:22px;accent-color:var(--brand)">我已閱讀並同意以上內容</label>
+  ${pend?`<label class="chk"><input type="checkbox" id="cvAgree">我已閱讀並同意以上內容</label>
   <button class="btn p w" data-act="cvSign" data-id="${esc(c.venue_id)}">簽署合約</button>
   <button class="btn w" data-act="cvDecline" data-id="${esc(c.venue_id)}">內容有問題，退回給場館</button>`
   :c.status==='draft'?'<p class="note" style="margin:0">場館還在設定合約內容，設定好送出後你會在這裡看到並簽署。</p>':''}
@@ -1621,8 +1623,7 @@ function gcForm(g){
   <div class="two"><label>日期<input type="date" name="date" value="${esc(g?.date||R.vday||today())}"></label><label>時間<input type="time" name="time" value="${esc(g?.time||'19:00')}"></label></div>
   <div class="two"><label>人數上限<input name="cap" type="number" inputmode="numeric" min="1" value="${esc(g?.capacity||10)}"></label><label>長度（分鐘）<input name="dur" type="number" inputmode="numeric" value="${esc(g?.dur||60)}"></label></div>
   <label>指派教練<select name="coach"><option value="">先不指派</option>${co.map(c=>`<option value="${esc(c.coach_id)}" ${g?.coach_id===c.coach_id?'selected':''}>${esc(c.coach_name)}</option>`).join('')}</select></label>
-  <label class="row" style="gap:10px;color:var(--ink);font-size:15px"><input type="checkbox" name="showc" value="1" ${g?.show_coach?'checked':''} style="width:22px;height:22px;accent-color:var(--brand)">讓學員看到這堂課的教練是誰</label>
-  <p class="note" style="margin:-6px 0 0">沒勾的話，學員只會看到課名、時間和名額。</p>
+  <label class="chk"><input type="checkbox" name="showc" value="1" ${g?.show_coach?'checked':''}>顯示教練</label>
   <div><b style="color:var(--ink)">教練課費（依實到人數）</b><p class="note" style="margin:2px 0 8px">實到人數落在哪一級，這堂就付教練那個金額。最後一級上限可留空。</p>
   <div id="gtiers" style="display:grid;gap:8px">${tiers.map(gtRow).join('')}</div>
   <button type="button" class="btn s" data-act="gtAdd" style="margin-top:8px">＋ 新增一級</button></div>
