@@ -529,7 +529,7 @@ async function pushRow(t,id,e){const ck=r=>{if(r.error)throw r.error;return r};
       data=merge3(base,data,cur.data.data);base=cur.data.data;rev=cur.data.rev;merged=true}
     throw new Error('資料一直被同時修改，稍後再試')}
   const r=e.row;
-  if(t==='clients')ck(await sb.rpc('student_set_client',{p_client:cid,p_health:r.health,p_metrics:r.metrics}));
+  if(t==='clients'){if(r.mm)ck(await sb.rpc('student_set_member_metrics',{p_client:cid,p_member:r.mm.member,p_metrics:r.mm.metrics}));else ck(await sb.rpc('student_set_client',{p_client:cid,p_health:r.health,p_metrics:r.metrics}))}
   else if(t==='requests')ck(await sb.rpc('student_add_request',{p_id:r.id,p_client:cid,p_data:r.data}));
   else if(t==='feed')ck(await sb.rpc('student_add_feed',{p_id:r.id,p_client:cid,p_data:r.data}));
   else if(t==='messages'){const x=await sb.from('messages').insert(r);if(x.error&&x.error.code!=='23505')throw x.error}
@@ -571,7 +571,7 @@ function rowsOf(){
     o.messages=byId(S.messages,m=>({id:m.id,coach_id:u,client_id:m.clientId,data:m}));
     o.feed=byId(S.feed,f=>{f.id=f.id||uid();return{id:f.id,coach_id:u,client_id:f.clientId||null,data:f}});
   }else if(S.role==='client'){const c=cl(S.asClient);if(!c)return o;
-    o.clients={[c.id]:{id:c.id,health:c.health||'',metrics:c.metrics||[]}};
+    o.clients={[c.id]:{id:c.id,health:c.health||'',metrics:c.metrics||[],...(isGrp(c)&&S.meMember?{mm:{member:S.meMember,metrics:(c.members.find(m=>m.id===S.meMember)||{}).metrics||[]}}:{})}};
     o.sessions=byId(S.sessions,s=>({id:s.id,data:s}));
     o.requests=byId(S.requests.filter(r=>r.clientId===c.id),r=>({id:r.id,data:r}));
     o.messages=byId(S.messages.filter(m=>m.from==='client'),m=>({id:m.id,coach_id:COACH,client_id:c.id,data:m}));
@@ -698,7 +698,7 @@ function vAuth(){
     ${m==='up'?pwField('pw2','再輸入一次密碼','new-password'):''}
     <button class="btn p">${m==='up'?'註冊':'登入'}</button>
     ${m==='in'?'<button type="button" class="btn" data-act="authM" data-m="forgot" style="border:0;background:none;color:var(--brandD)">忘記密碼？</button>':''}</form>`;
-  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14j</p></div>`;
+  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14k</p></div>`;
 }
 function vReset(){return `<div class="card" style="padding:18px"><b style="font-size:21px">設定新密碼</b><p class="sub" style="margin:4px 0 14px">${esc(ME?.email||'')}</p>
   <p id="authmsg" class="card" style="padding:10px 12px;margin:0 0 12px;border-color:var(--brand);color:var(--brandD);font-size:15px" ${authMsgText?'':'hidden'}>${esc(authMsgText)}</p>
@@ -917,17 +917,26 @@ function pkgRow(p){const u=used(p),ex=expired(p);return `<div style="display:blo
   <div class="sub">購買 ${fmtD(p.buyDate)}・到期 ${p.expire?fmtD(p.expire):'不限'}・單堂 ${money(p.price/p.sessions)}</div>
   <div class="sub">取消期限：上課前 ${p.cancelHours??24} 小時，超過直接扣堂</div>
   <div class="bar"><i style="width:${Math.min(100,u/p.sessions*100)}%"></i></div><div class="sub">已扣 ${u} 堂，剩 ${Math.max(0,p.sessions-u)} 堂</div></div>`}
+/* 身體數據：一對二／小班每位組員各記一份（members[].metrics），一對一記在學員本身 */
+const isGrp=c=>c?.kind==='group'&&(c.members||[]).length>0;
+function bodyMember(c){if(!isGrp(c))return null;if(S.role!=='coach')return c.members.find(m=>m.id===S.meMember)||null;return c.members.find(m=>m.id===R.mm)||c.members[0]}
+function metricsOf(c){if(!c)return[];const m=bodyMember(c);if(isGrp(c)){if(!m)return[];return m.metrics=m.metrics||[]}return c.metrics=c.metrics||[]}
 function bodyTab(c){
-  const ms=[...c.metrics].sort((a,b)=>a.date<b.date?1:-1);
-  return `<div class="seg">${[['weight','體重'],['fat','體脂率'],['muscle','骨骼肌']].map(([k,t])=>`<button data-act="metric" data-k="${k}" class="${R.metric===k?'on':''}">${t}</button>`).join('')}</div>
+  const grp=isGrp(c),bm=bodyMember(c),list=metricsOf(c);
+  if(grp&&!bm)return '<div class="card empty">登入的帳號還沒對應到組員，請教練重新給你組員邀請碼</div>';
+  const legacy=grp&&S.role==='coach'&&(c.metrics||[]).length?`<div class="card" style="padding:12px 14px;margin-bottom:10px;border-color:var(--brand)"><b>之前記在整組的 ${c.metrics.length} 筆量測</b><p class="note" style="margin:4px 0 8px">現在改成每位組員分開記。這些舊紀錄是誰的？</p><div class="row">${c.members.map(m=>`<button class="btn s" data-act="mvMetrics" data-m="${esc(m.id)}">移給 ${esc(m.name)}</button>`).join('')}</div></div>`:'';
+  const who=grp?(S.role==='coach'?`<div class="seg">${c.members.map(m=>`<button data-act="mm" data-m="${esc(m.id)}" class="${m.id===bm.id?'on':''}">${esc(m.name)}</button>`).join('')}</div>`
+    :`<p class="note" style="margin:0 0 8px">這是你自己的身體數據，其他組員看不到。</p>`):'';
+  const ms=[...list].sort((a,b)=>a.date<b.date?1:-1);
+  return `${legacy}${who}<div class="seg">${[['weight','體重'],['fat','體脂率'],['muscle','骨骼肌']].map(([k,t])=>`<button data-act="metric" data-k="${k}" class="${R.metric===k?'on':''}">${t}</button>`).join('')}</div>
   <div class="card fig" id="mchart" style="height:220px"><svg></svg></div>
   <h2>量測紀錄 <button class="btn s" data-act="addMetric">＋ 新增</button></h2>
-  <div class="card list">${ms.length?ms.map(m=>`<div><span><b>${fmtD(m.date)}</b><br><span class="sub">體重 ${m.weight===''?'–':m.weight} kg・體脂 ${m.fat===''?'–':m.fat}%・骨骼肌 ${m.muscle===''?'–':m.muscle} kg</span></span><button class="x" data-act="delMetric" data-i="${c.metrics.indexOf(m)}" aria-label="刪除">×</button></div>`).join(''):'<div class="empty">可記錄 InBody 或體重計數據</div>'}</div>`;
+  <div class="card list">${ms.length?ms.map(m=>`<div><span><b>${fmtD(m.date)}</b><br><span class="sub">體重 ${m.weight===''?'–':m.weight} kg・體脂 ${m.fat===''?'–':m.fat}%・骨骼肌 ${m.muscle===''?'–':m.muscle} kg</span></span><button class="x" data-act="delMetric" data-i="${list.indexOf(m)}" aria-label="刪除">×</button></div>`).join(''):'<div class="empty">可記錄 InBody 或體重計數據</div>'}</div>`;
 }
 function drawChart(){
   const f=$('#mchart');if(!f)return;const s=f.querySelector('svg'),c=cl(S.role==='coach'?R.cid:S.asClient);if(!c)return;
   const W=f.clientWidth,H=f.clientHeight,k=R.metric,u={weight:'kg',fat:'%',muscle:'kg'}[k];
-  const pts=c.metrics.filter(m=>m[k]!==''&&m[k]!=null&&!isNaN(+m[k])).sort((a,b)=>a.date<b.date?-1:1);
+  const pts=metricsOf(c).filter(m=>m[k]!==''&&m[k]!=null&&!isNaN(+m[k])).sort((a,b)=>a.date<b.date?-1:1);
   if(pts.length<2){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="14">至少兩筆量測才畫得出趨勢</text>`;return}
   const v=pts.map(p=>+p[k]),mn=Math.min(...v),mx=Math.max(...v),pp=(mx-mn)*.2||1,lo=mn-pp,hi=mx+pp;
   const L=16,Rr=16,Tp=34,B=30,x=i=>L+i*(W-L-Rr)/(pts.length-1),y=n=>Tp+(hi-n)/(hi-lo)*(H-Tp-B);
@@ -1190,7 +1199,8 @@ function fPkg(){
   <button class="btn p">建立方案</button></form>`);
 }
 function fMetric(){
-  sheet(`${H('新增量測')}<form class="f" data-form="metric"><label>日期<input type="date" name="date" value="${today()}"></label>
+  const bm=bodyMember(cl(S.role==='coach'?R.cid:S.asClient));
+  sheet(`${H(bm?'新增 '+esc(bm.name)+' 的量測':'新增量測')}<form class="f" data-form="metric"><label>日期<input type="date" name="date" value="${today()}"></label>
   <div class="two"><label>體重 kg<input name="weight" inputmode="decimal"></label><label>體脂率 %<input name="fat" inputmode="decimal"></label></div>
   <label>骨骼肌 kg<input name="muscle" inputmode="decimal"></label><button class="btn p">儲存</button></form>`);
 }
@@ -1311,7 +1321,9 @@ const ACT={
   schedule:b=>fSchedule(b.dataset.cid||R.cid),
   newClient:()=>fClient(),editClient:()=>fClient(cl(R.cid)),
   addPkg:fPkg,addMetric:fMetric,
-  delMetric:b=>{cl(S.role==='coach'?R.cid:S.asClient).metrics.splice(+b.dataset.i,1);save();render()},
+  delMetric:b=>{metricsOf(cl(S.role==='coach'?R.cid:S.asClient)).splice(+b.dataset.i,1);save();render()},
+  mm:b=>{R.mm=b.dataset.m;render()},
+  mvMetrics:b=>{const c=cl(R.cid),m=c.members.find(x=>x.id===b.dataset.m);if(!m)return;m.metrics=[...(m.metrics||[]),...(c.metrics||[])].sort((a,b)=>a.date<b.date?-1:1);c.metrics=[];R.mm=m.id;save();render();toast('已移給 '+m.name)},
   editSess:()=>fSess(curAtt()[0]),
   editHealth:()=>{const c=cl(S.asClient);sheet(`${H('健康狀況')}<form class="f" data-form="health"><label>舊傷、開刀、慢性病、用藥等<textarea name="h">${esc(c.health)}</textarea></label><button class="btn p">儲存並通知教練</button></form>`)},
   invite:()=>{const c=cl(R.cid);
@@ -1486,7 +1498,7 @@ const F={
     const ps=+d.get('ps');if(ps>0){const x=new Date();x.setMonth(x.getMonth()+ +d.get('pe'));S.packages.push({id:uid(),clientId:c.id,sessions:ps,price:+d.get('pp')||0,buyDate:today(),expire:+d.get('pe')?ymd(x):'',cancelHours:+d.get('ch')||24})}
     hist.push({...R});R.cid=c.id;R.ctab='log'},
   pkg:d=>{S.packages.push({id:uid(),clientId:R.cid,sessions:+d.get('ps'),price:+d.get('pp'),buyDate:d.get('bd')||today(),expire:d.get('ex')||'',cancelHours:+d.get('ch')||24});R.ctab='pkg';toast('已新增方案')},
-  metric:d=>{const g=k=>d.get(k).trim()===''?'':+d.get(k);cl(S.role==='coach'?R.cid:S.asClient).metrics.push({date:d.get('date')||today(),weight:g('weight'),fat:g('fat'),muscle:g('muscle')})},
+  metric:d=>{const g=k=>d.get(k).trim()===''?'':+d.get(k);metricsOf(cl(S.role==='coach'?R.cid:S.asClient)).push({id:uid(),date:d.get('date')||today(),weight:g('weight'),fat:g('fat'),muscle:g('muscle')})},
   sess:d=>{const[s]=curAtt(),from=`${fmtD(s.date)} ${s.time}`,sv=s.attendees.map(a=>cl(a.clientId)?.venueId).find(Boolean);
     if(d.get('vsel'))d.set('venue',vName(d.get('vsel')));
     if(sv){d.set('venue',vName(sv));d.set('fee','0')}
