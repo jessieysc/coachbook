@@ -177,6 +177,16 @@ h2 small{font-size:13px;color:var(--mute);font-weight:400}
 .set input{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 34px 0 10px;font-size:18px;text-align:right}
 .set em{position:absolute;right:9px;top:50%;transform:translateY(-50%);font-style:normal;font-size:13px;color:var(--mute);pointer-events:none}
 .ro{font-size:15px;padding:2px 0}
+.exl{margin-bottom:10px}
+.exl>.exr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:11px 14px;cursor:pointer}
+.exr b{display:block;font-size:16px}
+.exr .sum{display:block;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exr .vc{font-size:13px;color:var(--mute)}
+.exr .go{color:var(--mute);font-size:20px}
+.ex.open{border:1.5px solid var(--brand)}
+.ex footer{display:flex;justify-content:flex-end;margin-top:10px}
+.rosets{display:grid;gap:4px;font-size:15px;margin:2px 0 4px}
+.rosets span{color:var(--mute);display:inline-block;min-width:60px;white-space:nowrap}
 .x{width:40px;height:40px;border:0;background:none;color:var(--mute);font-size:20px;border-radius:10px}
 .vids{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
 .vids figure{margin:0;position:relative}
@@ -580,7 +590,7 @@ function vAuth(){
     ${m==='up'?pwField('pw2','再輸入一次密碼','new-password'):''}
     <button class="btn p">${m==='up'?'註冊':'登入'}</button>
     ${m==='in'?'<button type="button" class="btn" data-act="authM" data-m="forgot" style="border:0;background:none;color:var(--brandD)">忘記密碼？</button>':''}</form>`;
-  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14e</p></div>`;
+  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14f 預覽</p></div>`;
 }
 function vReset(){return `<div class="card" style="padding:18px"><b style="font-size:21px">設定新密碼</b><p class="sub" style="margin:4px 0 14px">${esc(ME?.email||'')}</p>
   <p id="authmsg" class="card" style="padding:10px 12px;margin:0 0 12px;border-color:var(--brand);color:var(--brandD);font-size:15px" ${authMsgText?'':'hidden'}>${esc(authMsgText)}</p>
@@ -821,13 +831,28 @@ function drawChart(){
 }
 
 /* ---------- 課表與影片（共用） ---------- */
-function exBlock(a,i,edit){
+function setTxt(t,unit){const w=t.w!==''&&t.w!=null&&+t.w!==0,r=t.r!==''&&t.r!=null;return (w?t.w+(unit?'kg':'')+(r?' × ':''):'')+(r?t.r+(w?'':' 下'):'')}
+function setSum(e){const L=e.sets.filter(t=>(t.w!==''&&t.w!=null)||(t.r!==''&&t.r!=null));if(!L.length)return'還沒填組數';
+  const same=L.every(t=>String(t.w)===String(L[0].w)&&String(t.r)===String(L[0].r));
+  if(same)return setTxt(L[0],true)+(L.length>1?` × ${L.length} 組`:'');
+  const hasW=L.some(t=>t.w!==''&&+t.w);return L.map((t,i)=>setTxt(t,i===0&&hasW)).join('・')}
+const exIsOpen=(sid,i)=>R.exSid===sid&&R.ex===i;
+function exList(a,edit,sid){
+  let out='',run='';
+  const flush=()=>{if(run){out+=`<div class="card list exl">${run}</div>`;run=''}};
+  a.exercises.forEach((e,i)=>{
+    if(exIsOpen(sid,i)){flush();out+=exBlock(a,i,edit,sid);return}
+    const nv=(e.videos||[]).length;
+    run+=`<div class="exr" role="button" tabindex="0" data-act="exOpen" data-i="${i}"><span><b>${esc(e.name)}</b><span class="sum">${esc(setSum(e))}</span></span><span class="vc">${nv?'🎬 '+nv:''}</span><span class="go">›</span></div>`});
+  flush();return out}
+function exBlock(a,i,edit,sid){
   const e=a.exercises[i];
   const sets=edit?e.sets.map((t,j)=>`<div class="set"><span class="num">${j+1}</span><label><input inputmode="decimal" data-e="${i}" data-s="${j}" data-f="w" value="${esc(t.w)}" aria-label="重量"><em>kg</em></label><label><input inputmode="numeric" data-e="${i}" data-s="${j}" data-f="r" value="${esc(t.r)}" aria-label="次數"><em>下</em></label><button class="x" data-act="delSet" data-i="${i}" data-j="${j}" aria-label="刪除這組">−</button></div>`).join('')+`<button class="btn w s" data-act="addSet" data-i="${i}">＋ 再一組（複製上一組）</button>`
-    :`<div class="ro">${e.sets.map(t=>(t.w!==''&&+t.w?t.w+'kg × ':'')+(t.r||'')).map(esc).join('、')||'—'}</div>`;
+    :`<div class="rosets">${e.sets.filter(t=>(t.w!==''&&t.w!=null)||(t.r!==''&&t.r!=null)).map((t,j)=>`<div><span>第 ${j+1} 組</span>${esc(setTxt(t,true))}</div>`).join('')||'<div class="sub">沒有填組數</div>'}</div>`;
   const vids=(e.videos||[]).map((v,k)=>`<figure><video controls playsinline preload="metadata" ${vsrc(v)?`src="${esc(vsrc(v))}"`:''} ${v.path&&!vsrc(v)?`data-path="${esc(v.path)}"`:''}></video><figcaption>${esc(v.by||'')}・${esc(v.name||'影片')}${v.temp?'（未存到雲端）':''}${edit||v.byRole===me()?` <button class="x" style="width:28px;height:28px;font-size:16px" data-act="delVid" data-i="${i}" data-k="${k}" aria-label="刪除影片">×</button>`:''}</figcaption></figure>`).join('');
-  return `<div class="card ex"><header><b>${esc(e.name)}</b>${edit?`<button class="x" data-act="delEx" data-i="${i}" aria-label="刪除動作">×</button>`:''}</header>${sets}
-  ${vids?`<div class="vids">${vids}</div>`:''}<label class="vup" style="margin-top:8px">＋ 上傳這個動作的影片<input type="file" accept="video/*" data-vid="${i}"></label></div>`;
+  return `<div class="card ex open"><header><b>${esc(e.name)}</b>${edit?`<button class="x" data-act="delEx" data-i="${i}" aria-label="刪除動作">×</button>`:''}</header>${sets}
+  ${vids?`<div class="vids">${vids}</div>`:''}<label class="vup" style="margin-top:8px">＋ 上傳這個動作的影片<input type="file" accept="video/*" data-vid="${i}"></label>
+  <footer><button class="btn ${edit?'p':''} s" data-act="exClose">${edit?'完成':'收起'}</button></footer></div>`;
 }
 const vsrc=v=>v.path?(signed[v.path]||''):v.id?'/_blob/'+v.id:(v.url||'');
 const curAtt=()=>{const s=S.sessions.find(x=>x.id===R.sid);if(!s)return[];const a=S.role==='coach'?s.attendees[Math.min(R.ai,s.attendees.length-1)]:s.attendees.find(x=>x.clientId===S.asClient);return[s,a]};
@@ -858,9 +883,9 @@ function vSession(){
   ${cl(a.clientId)?.health&&cl(a.clientId).health!=='無'?`<p class="note" style="color:var(--brandD)">注意：${esc(cl(a.clientId).health)}</p>`:''}
   <p class="note">課表不一定要記，有約定要記錄再填。剩 ${cLeft(a.clientId)} 堂。</p>
   ${prev&&!a.exercises.length?`<button class="btn w" style="margin-bottom:10px" data-act="copyPrev" data-from="${prev.s.id}" data-c="${a.clientId}">帶入上次課表（${fmtD(prev.s.date)}）</button>`:''}
-  ${a.exercises.map((_,i)=>exBlock(a,i,true)).join('')}
-  <div class="card" style="padding:12px 14px"><div class="row" style="justify-content:space-between;margin-bottom:6px"><b>加入動作</b><button class="btn s" data-act="manageLib">管理我的動作選單</button></div>
-  <form data-form="addEx" class="row"><input id="exn" name="n" placeholder="搜尋選單，或輸入新動作名稱" style="flex:1 1 160px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px" autocomplete="off"><button class="btn p">加入</button></form>
+  ${exList(a,true,s.id)}
+  <div class="card" style="padding:12px 14px"><div class="row" style="justify-content:space-between;margin-bottom:6px"><b>加入動作</b><button class="btn s" style="flex:none" data-act="manageLib">管理選單</button></div>
+  <form data-form="addEx" class="row" style="flex-wrap:nowrap"><input id="exn" name="n" placeholder="搜尋或輸入新動作" style="flex:1 1 auto;min-width:0;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px" autocomplete="off"><button class="btn p s" style="flex:none">加入</button></form>
   <div class="chips lib" id="libchips">${libChips(a)}</div>
   <p class="note" style="margin:0">${S.exLib.length?'點選單裡的動作就能加入；輸入新名稱按「加入」，會自動存進你的選單。':'你的動作選單還是空的。輸入動作名稱按「加入」，就會存進選單，下次點一下就能用。'}</p></div>
   <h2>給學員的筆記 <small>學員看得到</small></h2>
@@ -960,7 +985,7 @@ function vSessionStu(){
   return `<button class="back" data-act="back">‹ 返回</button>
   <div class="head2"><div><h3>${fmtD(s.date)} ${esc(s.time)}</h3><p>${esc(s.venue||'')}・${esc(S.settings.coach)}</p></div><span class="chip ${AST[a.st][1]}">${AST[a.st][0]}</span></div>
   ${a.note?`<div class="card" style="padding:12px 14px;margin-bottom:10px"><span class="sub">教練筆記</span><br>${esc(a.note)}</div>`:''}
-  ${a.exercises.length?a.exercises.map((_,i)=>exBlock(a,i,false)).join(''):'<div class="card empty">這堂課沒有記錄課表</div>'}
+  ${a.exercises.length?exList(a,false,s.id):'<div class="card empty">這堂課沒有記錄課表</div>'}
   ${(s.log||[]).length?`<h2>異動紀錄</h2><div class="card log">${[...s.log].reverse().map(l=>`<div>${fmtT(l.t)}・${esc(l.who)}：${esc(l.text)}</div>`).join('')}</div>`:''}`;
 }
 function vMine(){
@@ -1059,7 +1084,7 @@ function setSt(s,a,v){
 function addEx(n){n=n.trim();if(!n)return;const[s,a]=curAtt();
   const prev=cAtts(a.clientId).filter(({s:x})=>x.id!==s.id).sort((p,q)=>key(p.s)<key(q.s)?1:-1).flatMap(({a:y})=>y.exercises).find(e=>e.name===n);
   a.exercises.push({name:n,videos:[],sets:prev?JSON.parse(JSON.stringify(prev.sets)):[{w:'',r:''}]});
-  S.exLib.includes(n)||S.exLib.push(n);save();render()}
+  S.exLib.includes(n)||S.exLib.push(n);R.ex=a.exercises.length-1;R.exSid=s.id;save();render()}
 async function upVideo(inp){
   const f=inp.files&&inp.files[0];if(!f)return;const[s,a]=curAtt();if(!a)return;const e=a.exercises[+inp.dataset.vid];
   const v={name:f.name.slice(0,40),by:S.role==='coach'?S.settings.coach:nm(S.asClient),byRole:me(),t:Date.now()};
@@ -1092,7 +1117,7 @@ const ACT={
   cm:b=>shiftMonth(+b.dataset.d),
   goToday:()=>{R.day=today();R.cm=R.day.slice(0,7);render()},
   sess:b=>{const s=S.sessions.find(x=>x.id===b.dataset.id);const i=b.dataset.c?s.attendees.findIndex(a=>a.clientId===b.dataset.c):0;go({sid:b.dataset.id,ai:Math.max(0,i)})},
-  ai:b=>{R.ai=+b.dataset.i;render()},
+  ai:b=>{R.ai=+b.dataset.i;R.ex=null;render()},
   client:b=>go({cid:b.dataset.id,sid:null,chat:null,ctab:'log'}),
   openChat:b=>go({chat:b.dataset.id}),
   back,close:closeSheet,
@@ -1148,9 +1173,11 @@ ${link}
   copyPrev:b=>{const p=S.sessions.find(x=>x.id===b.dataset.from).attendees.find(x=>x.clientId===b.dataset.c),[,a]=curAtt();
     a.exercises=p.exercises.map(e=>({name:e.name,videos:[],sets:JSON.parse(JSON.stringify(e.sets))}));save();render();toast('已帶入上次課表，直接改重量就好')},
   quickEx:b=>addEx(b.dataset.n),
+  exOpen:b=>{R.ex=+b.dataset.i;R.exSid=R.sid;render()},
+  exClose:()=>{R.ex=null;render()},
   manageLib:fLib,
   libDel:b=>{S.exLib.splice(+b.dataset.i,1);save();render();fLib()},
-  delEx:b=>{curAtt()[1].exercises.splice(+b.dataset.i,1);save();render()},
+  delEx:b=>{curAtt()[1].exercises.splice(+b.dataset.i,1);R.ex=null;save();render()},
   addSet:b=>{const e=curAtt()[1].exercises[+b.dataset.i],l=e.sets[e.sets.length-1];e.sets.push(l?{...l}:{w:'',r:''});save();render()},
   delSet:b=>{curAtt()[1].exercises[+b.dataset.i].sets.splice(+b.dataset.j,1);save();render()},
   delVid:b=>{const vs=curAtt()[1].exercises[+b.dataset.i].videos,v=vs[+b.dataset.k];vs.splice(+b.dataset.k,1);if(CLOUD&&v?.path)sb.storage.from('videos').remove([v.path]).catch(()=>{});save();render()},
