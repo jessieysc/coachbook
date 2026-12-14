@@ -578,7 +578,7 @@ function vAuth(){
     ${m==='up'?pwField('pw2','再輸入一次密碼','new-password'):''}
     <button class="btn p">${m==='up'?'註冊':'登入'}</button>
     ${m==='in'?'<button type="button" class="btn" data-act="authM" data-m="forgot" style="border:0;background:none;color:var(--brandD)">忘記密碼？</button>':''}</form>`;
-  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14b</p></div>`;
+  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14c</p></div>`;
 }
 function vReset(){return `<div class="card" style="padding:18px"><b style="font-size:21px">設定新密碼</b><p class="sub" style="margin:4px 0 14px">${esc(ME?.email||'')}</p>
   <p id="authmsg" class="card" style="padding:10px 12px;margin:0 0 12px;border-color:var(--brand);color:var(--brandD);font-size:15px" ${authMsgText?'':'hidden'}>${esc(authMsgText)}</p>
@@ -1395,7 +1395,6 @@ function vVSet(){
   <form class="card f" data-form="vgset" style="padding:14px"><label>學員取消團課的期限（上課前幾小時，超過就扣堂）<input name="ch" type="number" inputmode="numeric" min="0" value="${esc(S.venue.settings?.groupCancelHours??12)}"></label>
   <label class="row" style="gap:10px;color:var(--ink);font-size:15px"><input type="checkbox" name="cnt" value="1" ${S.venue.settings?.groupCountsInTier?'checked':''} style="width:22px;height:22px;accent-color:var(--brand)">團課堂數也算進教練一對一授課費 % 級距的堂數</label>
   <p class="note" style="margin:-4px 0 0">團課本身依實到人數付固定金額。勾選後，教練當月上的團課堂數會加進級距的堂數，讓他比較容易達到較高的 %。</p>
-  <label class="row" style="gap:10px;color:var(--ink);font-size:15px"><input type="checkbox" name="showc" value="1" ${S.venue.settings?.groupShowCoach===false?'':'checked'} style="width:22px;height:22px;accent-color:var(--brand)">學員看得到團課是哪位教練上</label>
   <button class="btn p">儲存</button></form>
   <h2>學員邀請碼（團課）</h2>
   <div class="card f" style="padding:14px"><div class="num" style="font-size:32px;letter-spacing:3px;color:var(--brandD)">${esc(S.venue.student_code||'')}</div>
@@ -1605,7 +1604,7 @@ function vGC(){
   const past=new Date()>=at(g.date,g.time),cancel=g.status==='cancel';
   return back+`<div class="card" style="padding:14px 16px"><div class="row" style="justify-content:space-between"><b style="font-size:20px">${esc(g.title)}</b><span class="chip ${cancel?'mute':'grp'}">${cancel?'已取消':'團課'}</span></div>
   <p style="margin:6px 0 0"><b class="num" style="font-size:20px">${fmtD(g.date)} ${esc(g.time)}</b><span class="sub">・${g.dur} 分鐘</span></p>
-  <div class="two" style="margin-top:10px"><div><span class="sub">教練</span><br><b>${esc(coach)}</b></div><div><span class="sub">報名／上限</span><br><b class="num" style="font-size:20px">${live.length} / ${g.capacity}</b></div></div>
+  <div class="two" style="margin-top:10px"><div><span class="sub">教練</span><br><b>${esc(coach)}</b><br><span class="sub">${g.show_coach?'學員看得到':'學員看不到'}</span></div><div><span class="sub">報名／上限</span><br><b class="num" style="font-size:20px">${live.length} / ${g.capacity}</b></div></div>
   <div style="margin-top:10px"><span class="sub">教練課費（依實到人數）</span><br><span>${payText(g.pay_tiers)}</span></div>
   ${past&&!cancel?`<div class="row" style="justify-content:space-between;margin-top:10px;background:var(--bg);border-radius:10px;padding:8px 12px"><span>實到 ${done} 人，這堂教練課費</span><b class="num" style="font-size:20px">${money(payFor(g.pay_tiers,done))}</b></div>`:''}</div>
   <h2>學員名單 <small>${live.length} 人</small></h2>
@@ -1622,6 +1621,8 @@ function gcForm(g){
   <div class="two"><label>日期<input type="date" name="date" value="${esc(g?.date||R.vday||today())}"></label><label>時間<input type="time" name="time" value="${esc(g?.time||'19:00')}"></label></div>
   <div class="two"><label>人數上限<input name="cap" type="number" inputmode="numeric" min="1" value="${esc(g?.capacity||10)}"></label><label>長度（分鐘）<input name="dur" type="number" inputmode="numeric" value="${esc(g?.dur||60)}"></label></div>
   <label>指派教練<select name="coach"><option value="">先不指派</option>${co.map(c=>`<option value="${esc(c.coach_id)}" ${g?.coach_id===c.coach_id?'selected':''}>${esc(c.coach_name)}</option>`).join('')}</select></label>
+  <label class="row" style="gap:10px;color:var(--ink);font-size:15px"><input type="checkbox" name="showc" value="1" ${g?.show_coach?'checked':''} style="width:22px;height:22px;accent-color:var(--brand)">讓學員看到這堂課的教練是誰</label>
+  <p class="note" style="margin:-6px 0 0">沒勾的話，學員只會看到課名、時間和名額。</p>
   <div><b style="color:var(--ink)">教練課費（依實到人數）</b><p class="note" style="margin:2px 0 8px">實到人數落在哪一級，這堂就付教練那個金額。最後一級上限可留空。</p>
   <div id="gtiers" style="display:grid;gap:8px">${tiers.map(gtRow).join('')}</div>
   <button type="button" class="btn s" data-act="gtAdd" style="margin-top:8px">＋ 新增一級</button></div>
@@ -1734,13 +1735,13 @@ Object.assign(F,{
     const cap=+d.get('cap');if(!(cap>=1)){toast('請填人數上限');return'keep'}
     if(!d.get('date')||!d.get('time')){toast('請填日期和時間');return'keep'}
     const id=d.get('id')||null;
-    sb.rpc('venue_save_class',{p_venue:S.venue.id,p_id:id,p_title:(d.get('title')||'').trim()||'團課',p_date:d.get('date'),p_time:d.get('time'),p_dur:+d.get('dur')||60,p_capacity:cap,p_coach:d.get('coach')||null,p_tiers:ts,p_weeks:+d.get('weeks')||1})
+    sb.rpc('venue_save_class',{p_venue:S.venue.id,p_id:id,p_title:(d.get('title')||'').trim()||'團課',p_date:d.get('date'),p_time:d.get('time'),p_dur:+d.get('dur')||60,p_capacity:cap,p_coach:d.get('coach')||null,p_tiers:ts,p_weeks:+d.get('weeks')||1,p_show_coach:d.get('showc')==='1'})
       .then(({error})=>{if(error){toast(/[一-鿿]/.test(error.message)?error.message:'沒有成功：'+error.message);return}
         closeSheet();toast(id?'已更新團課':'已排團課');VCAL={};if(id)delete GCD[id];R.vday=d.get('date');render()});return'keep'},
   gp:d=>{const ps=+d.get('ps'),pp=+d.get('pp');if((d.get('kind')==='count'&&!(ps>=1))||!(pp>=0)||d.get('pp')===''){toast('請填堂數和總價');return'keep'}
     const kind=d.get('kind');if(kind==='period'&&(!d.get('st')||!d.get('ex')||d.get('ex')<d.get('st'))){toast('期間方案要填開始日和結束日');return'keep'}
     sb.rpc('venue_save_gpkg2',{p_venue:S.venue.id,p_id:d.get('id')||null,p_member:d.get('m'),p_kind:kind,p_name:(d.get('name')||'').trim(),p_sessions:kind==='count'?ps:null,p_price:pp,p_start:d.get('st')||'',p_expire:d.get('ex')||''}).then(({error})=>{if(error){toast(/[一-鿿]/.test(error.message)?error.message:'沒有成功：'+error.message);return}closeSheet();VMEM=null;toast('已儲存團課方案');render()});return'keep'},
-  vgset:d=>{rpc('venue_set_settings',{p_venue:S.venue.id,p_settings:{groupCancelHours:Math.max(0,+d.get('ch')||0),groupCountsInTier:d.get('cnt')==='1',groupShowCoach:d.get('showc')==='1'},p_new_student_code:false},'已儲存');return'keep'},
+  vgset:d=>{rpc('venue_set_settings',{p_venue:S.venue.id,p_settings:{groupCancelHours:Math.max(0,+d.get('ch')||0),groupCountsInTier:d.get('cnt')==='1'},p_new_student_code:false},'已儲存');return'keep'},
   joinMember:d=>{const code=(d.get('code')||'').trim(),name=(d.get('name')||'').trim();if(!code||!name){toast('請輸入邀請碼和你的名字');return'keep'}
     (async()=>{const{data,error}=await sb.rpc('join_venue_student',{p_code:code,p_name:name,p_phone:''});if(error){toast(/[一-鿿]/.test(error.message)?error.message:'加入失敗：'+error.message);return}
       closeSheet();toast('已加入場館');setMode('member')})();return'keep'}
