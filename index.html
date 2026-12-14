@@ -196,6 +196,11 @@ h2 small{font-size:13px;color:var(--mute);font-weight:400}
 .vth span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vadd{flex:none;width:108px;height:144px;border:1.5px dashed var(--brand);border-radius:10px;background:var(--soft);color:var(--brandD);display:flex;align-items:center;justify-content:center;text-align:center;font-size:14px;cursor:pointer;position:relative}
 .vadd input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.vup2{flex:none;width:108px;height:144px;border-radius:10px;background:var(--soft);border:1.5px solid var(--brand);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--brandD);font-size:13px;padding:0 10px;text-align:center}
+.vup2 .bar,#upbar .bar{width:100%;height:6px;border-radius:3px;background:rgba(234,88,12,.2);overflow:hidden}
+.vup2 .bar i,#upbar .bar i{display:block;height:100%;background:var(--brand);width:0;transition:width .3s}
+#upbar{position:fixed;left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:8;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 14px;display:grid;gap:6px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+#upbar[hidden]{display:none}
 .ex footer{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
 .btn.dg{color:#b91c1c;border-color:#fecaca}
 #vp{position:fixed;inset:0;z-index:9;background:#0f0d0c;color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
@@ -613,7 +618,7 @@ function vAuth(){
     ${m==='up'?pwField('pw2','再輸入一次密碼','new-password'):''}
     <button class="btn p">${m==='up'?'註冊':'登入'}</button>
     ${m==='in'?'<button type="button" class="btn" data-act="authM" data-m="forgot" style="border:0;background:none;color:var(--brandD)">忘記密碼？</button>':''}</form>`;
-  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14f</p></div>`;
+  return `${installCard()}<div class="card" style="padding:18px">${body}<p class="note" style="margin:10px 0 0">版本 2026-12-14g</p></div>`;
 }
 function vReset(){return `<div class="card" style="padding:18px"><b style="font-size:21px">設定新密碼</b><p class="sub" style="margin:4px 0 14px">${esc(ME?.email||'')}</p>
   <p id="authmsg" class="card" style="padding:10px 12px;margin:0 0 12px;border-color:var(--brand);color:var(--brandD);font-size:15px" ${authMsgText?'':'hidden'}>${esc(authMsgText)}</p>
@@ -876,7 +881,7 @@ function exBlock(a,i,edit,sid){
   const UP=`<button class="up" data-act="exClose" aria-label="收起"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>`;
   return `<div class="card ex open"><header><b>${esc(e.name)}</b>${UP}</header>${sets}
   <div class="vlab">影片${(e.videos||[]).length?` ${(e.videos||[]).length} 支`:''}</div>
-  <div class="vstrip">${vids}<label class="vadd">＋ 上傳${edit?'':'我的'}影片<input type="file" accept="video/*" data-vid="${i}" aria-label="上傳這個動作的影片"></label></div>
+  <div class="vstrip">${vids}${UPL.filter(u=>u.sid===sid&&u.cid===a.clientId&&u.ei===i).map(u=>`<div class="vup2" data-up="${u.id}"><span>上傳中 <b class="pc">${u.pct}%</b></span><span class="bar"><i style="width:${u.pct}%"></i></span><span>請不要關閉 App</span></div>`).join('')}<button class="vadd" data-act="vPick" data-i="${i}">＋ 上傳${edit?'':'我的'}影片</button></div>
   ${edit?`<footer><button class="btn s dg" data-act="delEx" data-i="${i}">刪除動作</button><button class="btn p s" data-act="exClose">完成</button></footer>`:''}</div>`;
 }
 const vsrc=v=>v.path?(signed[v.path]||''):v.id?'/_blob/'+v.id:(v.url||'');
@@ -1120,23 +1125,45 @@ function addEx(n){n=n.trim();if(!n)return;const[s,a]=curAtt();
   const prev=cAtts(a.clientId).filter(({s:x})=>x.id!==s.id).sort((p,q)=>key(p.s)<key(q.s)?1:-1).flatMap(({a:y})=>y.exercises).find(e=>e.name===n);
   a.exercises.push({name:n,videos:[],sets:prev?JSON.parse(JSON.stringify(prev.sets)):[{w:'',r:''}]});
   S.exLib.includes(n)||S.exLib.push(n);R.ex=a.exercises.length-1;R.exSid=s.id;save();render()}
-async function upVideo(inp){
-  const f=inp.files&&inp.files[0];if(!f)return;const[s,a]=curAtt();if(!a)return;const e=a.exercises[+inp.dataset.vid];
+/* 影片上傳：用一個固定、不會被重畫掉的檔案欄位，避免選影片時背景同步把欄位換掉、上傳就沒了 */
+let UPL=[],VFctx=null;const VF=document.createElement('input');VF.type='file';VF.accept='video/*';VF.hidden=true;VF.setAttribute('aria-hidden','true');
+VF.addEventListener('change',()=>{const f=VF.files&&VF.files[0],c=VFctx;VF.value='';VFctx=null;if(f&&c)upVideo(f,c)});
+function vPickOpen(i){const[s,a]=curAtt();if(!s||!a)return;if(!VF.isConnected)document.body.appendChild(VF);VFctx={sid:s.id,cid:a.clientId,ei:i,name:a.exercises[i]?.name};VF.click()}
+function upBar(){let el=document.getElementById('upbar');if(!UPL.length){if(el)el.hidden=true;return}
+  if(!el){el=document.createElement('div');el.id='upbar';el.setAttribute('role','status');document.body.appendChild(el)}
+  const pc=Math.round(UPL.reduce((t,u)=>t+u.pct,0)/UPL.length);el.hidden=false;
+  el.innerHTML=`<span>影片上傳中${UPL.length>1?`（${UPL.length} 支）`:''} ${pc}%・可以繼續記錄，但請不要關閉 App</span><span class="bar"><i style="width:${pc}%"></i></span>`}
+function upTick(u){document.querySelectorAll(`[data-up="${u.id}"]`).forEach(el=>{el.querySelector('.pc').textContent=u.pct+'%';el.querySelector('.bar i').style.width=u.pct+'%'});upBar()}
+function xhrUpload(path,f,onp){return new Promise(async(ok,bad)=>{
+  let tok=SB_KEY;try{const{data}=await sb.auth.getSession();tok=data?.session?.access_token||SB_KEY}catch(e){}
+  const x=new XMLHttpRequest();x.open('POST',`${SB_URL}/storage/v1/object/videos/${path}`);
+  x.setRequestHeader('Authorization','Bearer '+tok);x.setRequestHeader('apikey',SB_KEY);x.setRequestHeader('Content-Type',f.type||'video/mp4');x.setRequestHeader('x-upsert','false');
+  x.upload.onprogress=ev=>{if(ev.lengthComputable)onp(Math.min(99,Math.round(ev.loaded/ev.total*100)))};
+  x.onload=()=>x.status>=200&&x.status<300?ok():bad(new Error((()=>{try{return JSON.parse(x.responseText).message}catch(e){return'HTTP '+x.status}})()));
+  x.onerror=()=>bad(new Error('網路連線中斷'));x.send(f)})}
+function upTarget(c){const s=S.sessions.find(x=>x.id===c.sid),a=s?.attendees.find(x=>x.clientId===c.cid);if(!a)return null;
+  let e=a.exercises[c.ei];if(!e||e.name!==c.name)e=a.exercises.find(x=>x.name===c.name);return e||null}
+async function upVideo(f,c){
   const v={name:f.name.slice(0,40),by:S.role==='coach'?S.settings.coach:nm(S.asClient),byRole:me(),t:Date.now()};
   if(CLOUD){
     if(f.size>50*1024*1024){toast('影片超過 50MB，請先剪短再上傳');return}
     const ext=(f.name.split('.').pop()||'mp4').replace(/[^a-z0-9]/gi,'').slice(0,5)||'mp4',path=`${S.role==='coach'?ME.id:COACH}/${uid()}.${ext}`;
-    toast('影片上傳中，請不要關閉 App…');
-    const{error}=await sb.storage.from('videos').upload(path,f,{contentType:f.type||'video/mp4'});
-    if(error){toast('影片上傳失敗：'+(error.message||'請稍後再試'));return}
-    v.path=path;signed[path]=URL.createObjectURL(f);toast('影片已上傳');
-  }else if(assets){
+    const u={id:uid(),sid:c.sid,cid:c.cid,ei:c.ei,pct:0};UPL.push(u);render();upBar();
+    try{await xhrUpload(path,f,p=>{u.pct=p;upTick(u)})}
+    catch(err){UPL=UPL.filter(x=>x!==u);upBar();render();toast('影片上傳失敗：'+(err.message||'請稍後再試')+'，請再試一次');return}
+    UPL=UPL.filter(x=>x!==u);upBar();
+    const e=upTarget(c);if(!e){sb.storage.from('videos').remove([path]).catch(()=>{});toast('這個動作已經被刪掉，影片沒有存');render();return}
+    v.path=path;signed[path]=URL.createObjectURL(f);e.videos=e.videos||[];e.videos.push(v);save();render();toast('影片已上傳');return
+  }
+  const e=upTarget(c);if(!e)return;
+  if(assets){
     if(f.size>20*1024*1024){toast('影片超過 20MB，請先剪短再上傳（正式版會自動壓縮）');return}
     toast('影片上傳中…');
     try{const r=await assets.upload(f);v.id=r.id;toast('影片已上傳')}catch(err){v.url=URL.createObjectURL(f);v.temp=true;toast('上傳失敗，影片只暫存在這次瀏覽')}
   }else{v.url=URL.createObjectURL(f);v.temp=true;toast('影片暫存在這次瀏覽，重新整理後會消失')}
   e.videos=e.videos||[];e.videos.push(v);save();render();
 }
+addEventListener('beforeunload',ev=>{if(UPL.length){ev.preventDefault();ev.returnValue=''}});
 const ACT={
   tab:b=>{hist=[];VCAL={};VSTU=null;VMEM=null;MCL={};GCM={};Object.assign(R,{tab:b.dataset.t,cid:null,sid:null,chat:null,vc:null,vcal:null,gc:null});render();scrollTo(0,0)},
   role:()=>{if(CLOUD)return;if(S.role==='coach'&&!S.clients.length){toast('先新增學員，才能預覽學員看到的畫面');return}S.role=S.role==='coach'?'client':'coach';if(S.role==='client'&&!S.asClient)S.asClient=S.clients[0]?.id;hist=[];Object.assign(R,{tab:S.role==='coach'?'today':'home',cid:null,sid:null,chat:null});localSave();render();scrollTo(0,0)},
@@ -1210,6 +1237,7 @@ ${link}
   quickEx:b=>addEx(b.dataset.n),
   exOpen:b=>{R.ex=+b.dataset.i;R.exSid=R.sid;render()},
   exClose:()=>{R.ex=null;render()},
+  vPick:b=>vPickOpen(+b.dataset.i),
   vPlay:b=>{VP={i:+b.dataset.i,k:+b.dataset.k};vpDraw()},
   vpClose:()=>vpClose(),
   vpGo:b=>{const L=vpList(),p=L.findIndex(x=>x.i===VP.i&&x.k===VP.k),n=L[p+(+b.dataset.d)];if(n){VP=n;vpDraw()}},
@@ -1369,7 +1397,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target;
-  if(t.dataset.vid!=null)upVideo(t);
+
   if(t.id==='asc'){S.asClient=t.value;localSave();render()}
   if(t.name==='kind'&&t.closest('#panel')){t.form.querySelectorAll('[data-k]').forEach(e=>e.hidden=e.dataset.k!==t.value)}
   if(t.name==='vsel'&&t.closest('#panel')){const f=t.form,id=t.value,o=f.querySelector('#otherPlace'),h=$('#vhint');o.hidden=!!id;if(h)h.outerHTML=vHint2(id);
