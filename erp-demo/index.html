@@ -76,6 +76,20 @@ h1{margin:0;font-size:24px}h2{margin:0;font-size:17px}h3{margin:0;font-size:15px
 .days{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}
 .dchip{flex:none;min-width:52px;min-height:56px;border:1px solid #e7e1da;border-radius:12px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;color:#6b625a}
 .dchip b{font-size:16px;color:#17130f}.dchip.on{background:#c2410c;border-color:#c2410c;color:#fff}.dchip.on b{color:#fff}
+.mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.mh{font-size:12px;color:#6b625a;text-align:center}
+.mc{background:#fff;border:1px solid #e7e1da;border-radius:12px;min-height:108px;padding:6px 7px;display:flex;flex-direction:column;gap:3px;text-align:left;align-items:stretch;min-width:0}
+.phone .mc{min-height:54px;padding:5px 2px;align-items:center;gap:5px}
+.mc.blank{visibility:hidden}
+.mc.sel{border-color:#c2410c;box-shadow:0 0 0 1px #c2410c inset}
+.mc.past .mn{color:#a39a91}
+.mn{font-size:13px;font-weight:700;align-self:flex-start;min-width:22px;text-align:center}
+.phone .mn{align-self:center}
+.mc.today .mn{background:#c2410c;color:#fff;border-radius:999px;padding:0 6px}
+.me{font-size:12px;border-radius:6px;padding:1px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me.w{background:#fff0e5}.me.l{background:#eff6ff}.me.pt{background:#f4f2ef}.me.full{box-shadow:inset 3px 0 0 #b91c1c}
+.dots{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}.dots i{width:6px;height:6px;border-radius:50%}
+.sumrow{display:flex;gap:8px;flex-wrap:wrap}
 .kan{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}
 .phone .kan{display:flex;flex-direction:column;align-items:stretch}
 .col{background:#ebe6e0;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px}
@@ -117,7 +131,7 @@ h1{margin:0;font-size:24px}h2{margin:0;font-size:17px}h3{margin:0;font-size:15px
 <div id="app" class="app"></div>
 <script>
 /* 阡然訓練室・場館管理系統（示範版）：所有資料都是示範用的假資料，不會存到任何地方 */
-const S={tab:'home',view:'members',filter:'all',q:'',mem:null,coach:null,cls:null,qr:false,toast:'',day:4,contacted:{},confirmed:false,locked:false,rates:false,held:{}};
+const S={tab:'home',view:'members',filter:'all',q:'',mem:null,coach:null,cls:null,qr:false,toast:'',day:4,sv:'week',mday:25,contacted:{},confirmed:false,locked:false,rates:false,held:{}};
 const I={
  home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -200,18 +214,43 @@ function home(ph){
    </div>
   </div></div>`}
 
+const wdOf=d=>(new Date(2026,11,d).getDay()+6)%7;
+function dayCls(d){const wi=wdOf(d);if(d>=21&&d<=27)return W[wi][2];
+  return W[wi][2].map(([t,ti,co,k,b,c,wl])=>{if(k==='pt')return[t,ti,co,k,d>27?d%2:1,c];let n=Math.max(2,Math.min(c,b+(d*7)%3-1));if(d>27)n=Math.max(2,n-3);return[t,ti,co,k,n,c,0]})}
 function schedule(ph){
-  const card=(di,[t,ti,co,k,b,c,wl])=>`<button class="cls ${k}" data-cls="${di}-${t}"><b>${t}</b> ${ti}<div class="mute">${co}</div>${k==='pt'?`<div class="s12 mute">${b?'已預約':'空堂可約'}</div>`:`<div class="s12" style="display:flex;justify-content:space-between"><span>${b}/${c} 人</span>${wl?`<span class="stale">候補 ${wl}</span>`:''}</div><div class="fill"><i style="width:${Math.round(b/c*100)}%;background:${fillColor(b,c)}"></i></div>`}</button>`;
+  const mon=S.sv==='month';
+  const card=(di,[t,ti,co,k,b,c,wl],date)=>`<button class="cls ${k}" data-cls="${di}-${t}-${date}"><b>${t}</b> ${ti}<div class="mute">${co}</div>${k==='pt'?`<div class="s12 mute">${b?'已預約':'空堂可約'}</div>`:`<div class="s12" style="display:flex;justify-content:space-between"><span>${b}/${c} 人</span>${wl?`<span class="stale">候補 ${wl}</span>`:''}</div><div class="fill"><i style="width:${Math.round(b/c*100)}%;background:${fillColor(b,c)}"></i></div>`}</button>`;
   const dot=c=>`<i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c};margin-right:4px"></i>`;
-  const legend=`<div class="s13 mute" style="display:flex;gap:14px;flex-wrap:wrap"><span>${dot('#fed7aa')}王教練團課</span><span>${dot('#bfdbfe')}林教練團課</span><span>${dot('#e7e1da')}私教課</span></div>`;
-  const body=ph?`<div class="days">${W.map(([d,n],i)=>`<button class="dchip${S.day===i?' on':''}" data-day="${i}">${d}<b>${n}</b></button>`).join('')}</div>
-     <div style="display:flex;flex-direction:column;gap:8px">${W[S.day][2].length?W[S.day][2].map(x=>card(S.day,x)).join(''):'<div class="card mute" style="text-align:center">休館</div>'}</div>`
-   :`<div class="week">${W.map(([d,n,cs],i)=>`<div class="day${i===4?' today':''}"><div class="dh"><span>週${d}</span><b>12/${n}</b></div>${cs.length?cs.map(x=>card(i,x)).join(''):'<div class="s13 mute" style="margin:auto">休館</div>'}</div>`).join('')}</div>`;
+  const legend=`<div class="s13 mute" style="display:flex;gap:14px;flex-wrap:wrap"><span>${dot('#fed7aa')}王教練團課</span><span>${dot('#bfdbfe')}林教練團課</span><span>${dot('#e7e1da')}私教課</span>${mon?`<span><i style="display:inline-block;width:3px;height:10px;background:#b91c1c;margin-right:4px"></i>額滿</span>`:''}</div>`;
+  const seg=`<div class="seg" role="tablist"><button role="tab" class="${!mon?'on':''}" data-sv="week">週</button><button role="tab" class="${mon?'on':''}" data-sv="month">月</button></div>`;
+  let body,sub,note;
+  if(!mon){
+    sub='12/21（一）– 12/27（日）';
+    body=ph?`<div class="days">${W.map(([d,n],i)=>`<button class="dchip${S.day===i?' on':''}" data-day="${i}">${d}<b>${n}</b></button>`).join('')}</div>
+     <div style="display:flex;flex-direction:column;gap:8px">${W[S.day][2].length?W[S.day][2].map(x=>card(S.day,x,W[S.day][1])).join(''):'<div class="card mute" style="text-align:center">休館</div>'}</div>`
+     :`<div class="week">${W.map(([d,n,cs],i)=>`<div class="day${i===4?' today':''}"><div class="dh"><span>週${d}</span><b>12/${n}</b></div>${cs.length?cs.map(x=>card(i,x,n)).join(''):'<div class="s13 mute" style="margin:auto">休館</div>'}</div>`).join('')}</div>`;
+    note='這週團課坐滿 78%。週三 12:00 TRX 額滿、有 2 人候補，可以考慮加開；週二 19:30 伸展只坐一半。';
+  }else{
+    sub='2026 年 12 月';
+    const off=wdOf(1),cells=[];for(let i=0;i<off;i++)cells.push(0);for(let d=1;d<=31;d++)cells.push(d);
+    const col={w:'#ea580c',l:'#2563eb',pt:'#b8afa6'};
+    let gn=0,gb=0,gc=0,full=0,pn=0;
+    for(let d=1;d<=31;d++)dayCls(d).forEach(([,, ,k,b,c])=>{if(k==='pt'){if(b)pn++}else{gn++;gb+=b;gc+=c;if(b>=c)full++}});
+    const cell=d=>{if(!d)return'<div class="mc blank"></div>';const cs=dayCls(d);
+      return `<button class="mc${d===25?' today':''}${d<25?' past':''}${S.mday===d?' sel':''}" data-mday="${d}" aria-label="12 月 ${d} 日，${cs.length?cs.length+' 堂課':'休館'}"><span class="mn">${d}</span>${ph?`<span class="dots">${cs.map(x=>`<i style="background:${col[x[3]]}"></i>`).join('')}</span>`
+        :cs.slice(0,3).map(([t,ti,,k,b,c])=>`<span class="me ${k}${k!=='pt'&&b>=c?' full':''}">${t} ${ti.replace(' 團課','').replace('私教・','私・')}</span>`).join('')+(cs.length>3?`<span class="s12 mute">還有 ${cs.length-3} 堂</span>`:'')}</button>`};
+    const sel=dayCls(S.mday),swi=wdOf(S.mday);
+    body=`<div class="sumrow"><span class="pill">團課 ${gn} 堂</span><span class="pill">平均坐滿 ${Math.round(gb/gc*100)}%</span><span class="pill">額滿 ${full} 堂</span><span class="pill">私教 ${pn} 堂</span></div>
+     <div class="mgrid">${'一二三四五六日'.split('').map(x=>`<div class="mh">${x}</div>`).join('')}${cells.map(cell).join('')}</div>
+     <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h2>12/${S.mday}（${'一二三四五六日'[swi]}）</h2><span class="s13 mute">${sel.length?sel.length+' 堂課':'休館'}</span></div>
+      <div style="display:grid;grid-template-columns:${ph?'1fr':'repeat(4,minmax(0,1fr))'};gap:8px">${sel.length?sel.map(x=>card(swi,x,S.mday)).join(''):'<div class="s13 mute">這天沒有排課</div>'}</div></div>`;
+    note='12 月週三中午 TRX 幾乎每週都額滿，可以考慮固定加開一班；週二晚上伸展整個月都只坐一半左右。';
+  }
   return `<div class="wrap">
-  <div class="head"><div><h1>課表</h1><div class="mute" style="font-size:14px">12/21（一）– 12/27（日）</div></div>
-   <div class="qa" style="${ph?'grid-template-columns:repeat(3,minmax(0,1fr))':''}"><button class="btn" data-toast="示範版：切到上一週">‹ 上週</button><button class="btn" data-qr="1">簽到 QR</button><button class="btn p" data-toast="示範版：會打開排團課表單（時間、教練、人數上限、課費）">＋ 排團課</button></div></div>
-  ${legend}${body}
-  <div class="note">這週團課坐滿 78%。週三 12:00 TRX 額滿、有 2 人候補，可以考慮加開；週二 19:30 伸展只坐一半。</div>
+  <div class="head"><div><h1>課表</h1><div class="mute" style="font-size:14px">${sub}</div></div>
+   <div class="qa" style="${ph?'grid-template-columns:repeat(3,minmax(0,1fr))':''}"><button class="btn" data-toast="示範版：切到${mon?'上個月':'上一週'}">‹ ${mon?'上月':'上週'}</button><button class="btn" data-qr="1">簽到 QR</button><button class="btn p" data-toast="示範版：會打開排團課表單（時間、教練、人數上限、課費，可設每週重複）">＋ 排團課</button></div></div>
+  ${seg}${legend}${body}
+  <div class="note">${note}</div>
   </div>`}
 
 function members(ph){
@@ -295,13 +334,13 @@ function coachDrawer(){const c=C.find(x=>x.id===S.coach);if(!c)return'';
   <div class="note">${c.state==='已確認'?'教練已在 12/24 確認這張結算單。':'教練還沒確認。他在自己的 app 打開就能看到每一堂的明細。'}</div>
   ${foot(fb('匯出 PDF','data-toast="示範版：會下載 PDF 結算單"'),fb('提醒教練確認',`data-toast="已提醒${c.name}確認結算單"`,1))}
   </div></div>`}
-function clsDrawer(){if(!S.cls)return'';const[di,t]=S.cls.split('-'),d=W[+di],x=d[2].find(c=>c[0]===t);if(!x)return'';const[,ti,co,k,b,c,wl]=x,pt=k==='pt';
+function clsDrawer(){if(!S.cls)return'';const[di,t,dt]=S.cls.split('-'),d=W[+di],date=dt?+dt:d[1],x=dayCls(date).find(c=>c[0]===t);if(!x)return'';const[,ti,co,k,b,c,wl]=x,pt=k==='pt';
   const names=['陳大明','吳佩珊','李建宏','何美玲','蘇俊傑','楊雅雯','謝宗翰','郭家瑜','王曉明','林佳穎','曾子豪','鄭家豪'];
-  const today=+di===4,past=+di<4;
+  const today=date===25,past=date<25;
   const roster=pt?(b?[[ti.split('・')[1],past||t==='09:00'?'已完成':'已預約']]:[]):names.slice(0,b).map((n,i)=>[n,past?(i===b-1&&b>5?'未到':'已簽到'):today&&t==='12:00'?(i<4?'已簽到':'還沒到'):'已預約']);
   const tone={已簽到:'ok',已完成:'ok',未到:'bad',還沒到:'warn',已預約:'mute'};
   return `<div class="ov" data-close="1"><div class="drawer" role="dialog" aria-label="課程名單">
-  ${dTop(ti,`12/${d[1]}（${d[0]}）${t}・${co}`)}
+  ${dTop(ti,`12/${date}（${d[0]}）${t}・${co}`)}
   ${pt?'':`<div class="blk"><div style="display:flex;justify-content:space-between"><b>${b} / ${c} 人</b><span class="s13 mute">${wl?`候補 ${wl} 人`:`還有 ${c-b} 個空位`}</span></div><div class="prog"><i style="width:${Math.round(b/c*100)}%;background:${fillColor(b,c)}"></i></div><div class="s13 mute">${b>=c?'額滿。有人取消時，候補第一位會自動補上並收到通知。':'會員可以在 app 直接預約。'}</div></div>`}
   <div><b>名單</b>${roster.length?roster.map(([n,s])=>`<div class="li"><span>${n}</span>${chip(s,tone[s])}</div>`).join(''):'<div class="s13 mute">這個時段還沒人預約</div>'}${wl?['羅思涵','簡志明'].slice(0,wl).map((n,i)=>`<div class="li"><span>${n}</span>${chip('候補 '+(i+1),'info')}</div>`).join(''):''}</div>
   ${foot(fb('手動補簽','data-toast="示範版：選會員就能補簽"'),fb('通知這堂課的人','data-toast="示範版：傳通知給這堂課的所有人"',1))}
@@ -332,7 +371,7 @@ function render(){
 }
 const closeAll={mem:null,coach:null,cls:null,qr:false};
 document.addEventListener('click',e=>{
-  const b=e.target.closest('[data-go],[data-todo],[data-filter],[data-mem],[data-coach],[data-cls],[data-qr],[data-toast],[data-close],[data-view],[data-leads],[data-day],[data-copy],[data-contact],[data-lock],[data-rates],[data-confirm],[data-hold],[data-unhold]');if(!b)return;
+  const b=e.target.closest('[data-go],[data-todo],[data-filter],[data-mem],[data-coach],[data-cls],[data-qr],[data-toast],[data-close],[data-view],[data-leads],[data-day],[data-sv],[data-mday],[data-copy],[data-contact],[data-lock],[data-rates],[data-confirm],[data-hold],[data-unhold]');if(!b)return;
   const d=b.dataset;
   if(d.close!==undefined){if(e.target===b||b.classList.contains('x'))set(closeAll);return}
   if(d.go)return set({...closeAll,tab:d.go,_new:true});
@@ -341,6 +380,8 @@ document.addEventListener('click',e=>{
   if(d.view)return set({view:d.view});
   if(d.filter)return set({filter:d.filter});
   if(d.day)return set({day:+d.day});
+  if(d.sv)return set({sv:d.sv});
+  if(d.mday)return set({mday:+d.mday});
   if(d.mem)return set({...closeAll,mem:+d.mem});
   if(d.coach)return set({...closeAll,coach:d.coach});
   if(d.cls)return set({...closeAll,cls:d.cls});
