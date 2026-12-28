@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>場館管理系統・示範版</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:#f4f2ef;color:#17130f;font-family:'Noto Sans TC',system-ui,sans-serif;font-size:15px;line-height:1.5}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{height:100vh;height:100dvh;display:flex;position:relative;overflow:hidden}
+.app.phone{flex-direction:column}
+.side{width:220px;flex:none;background:#fff;border-right:1px solid #e7e1da;display:flex;flex-direction:column;padding:20px 12px;gap:4px}
+.side .nb{text-align:left;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none}
+.side .nb.on,.tabs .nb.on{background:#fff0e5;color:#c2410c;font-weight:700}
+.tabs{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#fff;border-top:1px solid #e7e1da;padding:6px 4px calc(10px + env(safe-area-inset-bottom))}
+.tabs .nb{min-height:48px;border:0;background:none;font-size:13px;border-radius:10px;color:#6b625a}
+main{flex:1 1 auto;min-width:0;min-height:0;overflow-y:auto;padding:28px 32px}
+.phone main{padding:16px 14px 20px}
+.wrap{display:flex;flex-direction:column;gap:14px;max-width:1120px}
+h1{margin:0;font-size:24px}h2{margin:0;font-size:17px}
+.card{background:#fff;border:1px solid #e7e1da;border-radius:14px;padding:14px 16px}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.phone .kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.phone .kpi3{grid-template-columns:1fr}
+.kpi .card,.kpi3 .card{padding:14px}
+.lab{font-size:13px;color:#6b625a}.big{font-size:24px;font-weight:700}.sm{font-size:12px;color:#6b625a}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+.phone .two{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.row3{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #f0ebe5}
+.mute{color:#6b625a}.s13{font-size:13px}
+.chip{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap;justify-self:end}
+.c-warn{background:#fff7ed;color:#c2410c}.c-bad{background:#fef2f2;color:#b91c1c}.c-ok{background:#ecfdf5;color:#047857}.c-mute{background:#f4f2ef;color:#6b625a}.c-info{background:#eff6ff;color:#1d4ed8}
+.link{border:0;background:none;color:#c2410c;font-weight:700;min-height:44px}
+.todo{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid #f0ebe5;padding:11px 0;min-height:44px}
+.btn{min-height:44px;padding:0 16px;border:1px solid #e7e1da;border-radius:10px;background:#fff}
+.btn.p{border:0;background:#c2410c;color:#fff;font-weight:700}
+.btn.soft{border:0;background:#fff0e5;color:#c2410c;font-weight:700}
+.search{width:100%;height:44px;border:1px solid #e7e1da;border-radius:12px;padding:0 14px;font:inherit;background:#fff}
+.fchip{min-height:40px;padding:0 14px;border-radius:999px;font-size:14px;border:1px solid #e7e1da;background:#fff}
+.fchip.on{border-color:#c2410c;background:#c2410c;color:#fff;font-weight:700}
+.tbl{background:#fff;border:1px solid #e7e1da;border-radius:14px;overflow:hidden}
+.tr{display:grid;grid-template-columns:1.2fr 1.6fr .8fr .9fr .9fr .9fr;gap:10px;align-items:center;padding:12px 16px;border:0;border-bottom:1px solid #f0ebe5;width:100%;text-align:left;background:#fff}
+.tr.h{font-size:13px;color:#6b625a;padding:10px 16px;border-bottom:1px solid #e7e1da}
+.mcard{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;width:100%;text-align:left;background:#fff;border:1px solid #e7e1da;border-radius:14px;padding:12px 14px}
+.qr{display:grid;grid-template-columns:repeat(25,8px);padding:12px;background:#fff;border:1px solid #e7e1da;border-radius:12px}
+.qr i{width:8px;height:8px;display:block}
+.note{font-size:13px;color:#6b625a;background:#f4f2ef;border-radius:10px;padding:10px 12px}
+.pill{font-size:12px;color:#6b625a;border:1px solid #e7e1da;border-radius:999px;padding:1px 8px}
+.bars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-items:end;height:150px}
+.bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.bar b{width:70%;border-radius:6px 6px 0 0;display:block}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin-top:6px}
+.ov{position:absolute;inset:0;background:rgba(23,19,15,.35);display:flex;justify-content:flex-end;z-index:5}
+.drawer{width:460px;max-width:100%;height:100%;background:#fff;padding:24px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;box-shadow:-8px 0 24px rgba(0,0,0,.12)}
+.phone .drawer{width:100%;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.x{width:44px;height:44px;border:0;border-radius:50%;background:#f4f2ef;font-size:22px;flex:none}
+.prog{height:8px;border-radius:4px;background:#e7e1da;margin:8px 0 4px;overflow:hidden}.prog i{display:block;height:100%;background:#ea580c}
+.li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #f0ebe5;font-size:14px}
+.blk{background:#f4f2ef;border-radius:12px;padding:12px 14px}.blk .li{border-color:#e7e1da;padding:5px 0}
+.toast{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:#17130f;color:#fff;border-radius:999px;padding:10px 18px;font-size:14px;white-space:nowrap;z-index:9}
+.phone .toast{bottom:84px}
+.demo{display:inline-block;font-size:12px;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:999px;padding:1px 10px;margin-top:6px}
+.demo-bar{font-size:12px;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:6px 10px;margin-bottom:12px;text-align:center}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div id="app" class="app"></div>
+<script>
+/* 場館管理系統・第一階段示範版：資料都是示範用的假資料，不會存到任何地方 */
+const S={tab:'home',filter:'all',q:'',mem:null,coach:null,toast:''};
+const SL={ok:['正常','ok'],exp:['快到期','warn'],low:['剩不多','warn'],idle:['很久沒來','info'],used:['已用完','bad']};
+const M=[
+ {id:1,name:'林小美',phone:'0912-xxx-301',since:'2026/03',plan:'私教 10 堂・王教練',left:'剩 2 堂',exp:'1/10',last:'12/23',st:'low',tag:'減脂',pct:80,usage:'已上 8 堂、剩 2 堂',att:[['12/23','私教・王教練','教練完成'],['12/18','私教・王教練','教練完成'],['12/11','私教・王教練','教練完成']],buys:[['3/02','私教 10 堂','$16,800'],['8/15','私教 10 堂','$16,800']]},
+ {id:2,name:'陳大明',phone:'0933-xxx-118',since:'2026/09',plan:'團課 3 個月無限',left:'不限堂數',exp:'12/31',last:'12/24',st:'exp',tag:'團課',pct:93,usage:'3 個月方案，快到期',att:[['12/24','核心訓練','掃碼'],['12/22','TRX','掃碼'],['12/19','核心訓練','掃碼']],buys:[['9/30','團課 3 個月無限','$12,000']]},
+ {id:3,name:'張雅婷',phone:'0920-xxx-552',since:'2026/05',plan:'團課 20 堂',left:'剩 14 堂',exp:'3/01',last:'11/12',st:'idle',tag:'團課',pct:30,usage:'已上 6 堂、剩 14 堂',att:[['11/12','TRX','掃碼'],['11/05','核心訓練','掃碼']],buys:[['9/01','團課 20 堂','$9,000']]},
+ {id:4,name:'黃志豪',phone:'0958-xxx-774',since:'2026/12',plan:'私教 12 堂・林教練',left:'剩 9 堂',exp:'4/20',last:'12/24',st:'ok',tag:'增肌',pct:25,usage:'已上 3 堂、剩 9 堂',att:[['12/24','私教・林教練','教練完成'],['12/22','私教・林教練','教練完成']],buys:[['12/20','私教 12 堂','$19,200']]},
+ {id:5,name:'吳佩珊',phone:'0987-xxx-260',since:'2026/10',plan:'團課 10 堂',left:'剩 1 堂',exp:'1/05',last:'12/22',st:'low',tag:'團課',pct:90,usage:'已上 9 堂、剩 1 堂',att:[['12/22','TRX','掃碼'],['12/17','核心訓練','掃碼']],buys:[['12/22','團課 10 堂','$5,000']]},
+ {id:6,name:'李建宏',phone:'0911-xxx-905',since:'2026/12',plan:'團課 3 個月無限',left:'不限堂數',exp:'2/28',last:'12/24',st:'ok',tag:'團課',pct:5,usage:'3 個月方案，剛開始',att:[['12/24','核心訓練','掃碼']],buys:[['12/24','團課 3 個月無限','$12,000']]},
+ {id:7,name:'周怡君',phone:'0935-xxx-417',since:'2026/06',plan:'私教 6 堂・王教練',left:'剩 0 堂',exp:'—',last:'12/20',st:'used',tag:'體態',pct:100,usage:'6 堂都上完了',att:[['12/20','私教・王教練','教練完成']],buys:[['10/01','私教 6 堂','$10,200']]},
+ {id:8,name:'鄭家豪',phone:'0966-xxx-683',since:'2026/08',plan:'團課 10 堂',left:'剩 7 堂',exp:'2/15',last:'11/20',st:'idle',tag:'團課',pct:30,usage:'已上 3 堂、剩 7 堂',att:[['11/20','核心訓練','掃碼']],buys:[['8/15','團課 10 堂','$5,000']]}];
+const C=[
+ {id:'w',name:'王教練',type:'場館專任教練・私教分潤＋團課課費',amt:'$26,220',sum:'私教 28 堂（45%）・團課 4 堂',state:'已確認',k:'ok',total:'場館應付',neg:false,
+  blocks:[['私教課 28 堂',[['本月私教營收','$47,600'],['級距：1–15 堂 35%・16–24 堂 40%・25 堂以上 45%','整月適用 45%'],['分潤 47,600 × 45%','$21,420']],'$21,420'],
+          ['團課 4 堂（依人數）',[['12/04 TRX・8 人','$1,200'],['12/11 TRX・7 人','$1,200'],['12/18 TRX・8 人','$1,200'],['12/25 TRX・6 人','$1,200']],'$4,800']]},
+ {id:'l',name:'林教練',type:'場館專任教練・私教分潤＋團課課費',amt:'$11,280',sum:'私教 14 堂（35%）・團課 4 堂',state:'待確認',k:'warn',total:'場館應付',neg:false,
+  blocks:[['私教課 14 堂',[['本月私教營收','$22,400'],['級距：1–15 堂 35%・16–24 堂 40%','整月適用 35%'],['分潤 22,400 × 35%','$7,840']],'$7,840'],
+          ['團課 4 堂（依人數）',[['12/03 核心・10 人','$980'],['12/10 核心・8 人','$860'],['12/17 核心・7 人','$760'],['12/24 核心・9 人','$840']],'$3,440']]},
+ {id:'c',name:'陳教練',type:'外部教練租場・自己收學員費用',amt:'−$6,000',sum:'自帶學員 20 堂・場地費每堂 $300',state:'待確認',k:'warn',total:'教練應付場館',neg:true,
+  blocks:[['場地使用 20 堂',[['12/01–12/15','10 堂 × $300'],['12/16–12/31','10 堂 × $300']],'$6,000']]}];
+const QR=(()=>{const N=25,out=[];let s=7;const rnd=()=>{s=(s*9301+49297)%233280;return s/233280};
+  const f=(r,c)=>{for(const[R,K]of[[0,0],[0,N-7],[N-7,0]]){const y=r-R,x=c-K;if(y>=0&&y<7&&x>=0&&x<7)return(y===0||y===6||x===0||x===6||(y>=2&&y<=4&&x>=2&&x<=4))?1:0}return null};
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){const v=f(r,c);out.push((v===null?rnd()>.52:v)?'#17130f':'#fff')}return out.map(c=>`<i style="background:${c}"></i>`).join('')})();
+const chip=(t,k)=>`<span class="chip c-${k}">${t}</span>`;
+const cnt=k=>M.filter(m=>m.st===k).length;
+const set=o=>{Object.assign(S,o);render()};
+let tt;const flash=t=>{set({toast:t});clearTimeout(tt);tt=setTimeout(()=>set({toast:''}),2400)};
+const isPhone=()=>innerWidth<760;
+
+function home(){
+  const today=[['09:00','私教・林小美','王教練','已完成','ok'],['12:00','TRX 團課（6/8 人）','王教練','簽到 4/6','warn'],['19:00','核心訓練團課（8/10 人）','林教練','還沒開始','mute'],['20:00','私教・黃志豪','林教練','還沒開始','mute']];
+  const todo=[['exp',cnt('exp'),'位會員方案 7 天內到期','#c2410c'],['low',cnt('low'),'位會員剩不到 2 堂','#c2410c'],['idle',cnt('idle'),'位會員超過 30 天沒來','#1d4ed8'],['used',cnt('used'),'位已用完，還沒續約','#b91c1c']];
+  return `<div class="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px"><div><div class="mute" style="font-size:14px">12 月 25 日（五）</div><h1>早安，王店長</h1></div><span class="mute" style="font-size:14px">2026 年 12 月</span></div>
+  <div class="kpi">
+   <div class="card"><div class="lab">本月實收</div><div class="big">$86,400</div><div class="sm">現金 21,600・轉帳 64,800</div></div>
+   <div class="card"><div class="lab">本月營收（已上課）</div><div class="big">$71,250</div><div class="sm" style="color:#047857">比上月 +3.3%</div></div>
+   <div class="card"><div class="lab">預收款（還沒上的課）</div><div class="big">$158,900</div><div class="sm">會員已付、還沒用的堂數</div></div>
+   <div class="card"><div class="lab">本月出席</div><div class="big">312 人次</div><div class="sm">團課平均坐滿 78%</div></div>
+  </div>
+  <div class="two">
+   <section class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2>今日課程</h2><button class="link" data-go="qr">簽到畫面 ›</button></div>
+    ${today.map(([t,ti,co,s,k])=>`<div class="row3"><b>${t}</b><span style="min-width:0"><span style="display:block">${ti}</span><span class="s13 mute">${co}</span></span>${chip(s,k)}</div>`).join('')}</section>
+   <section class="card"><h2 style="margin-bottom:6px">需要處理</h2>
+    ${todo.map(([k,n,t,c])=>`<button class="todo" data-todo="${k}"><span><b style="color:${c}">${n}</b> ${t}</span><span class="mute">›</span></button>`).join('')}
+    <div class="todo" style="cursor:default"><span><b style="color:#c2410c">1</b> 筆轉帳待確認收款</span><span class="mute"></span></div></section>
+  </div></div>`}
+
+function members(ph){
+  const L=M.filter(m=>(S.filter==='all'||m.st===S.filter)&&(!S.q||m.name.includes(S.q)||m.phone.includes(S.q)));
+  const fs=[['all','全部',M.length],['exp','快到期',cnt('exp')],['low','剩不多',cnt('low')],['idle','很久沒來',cnt('idle')],['used','已用完',cnt('used')]];
+  const list=!L.length?`<div class="card mute" style="text-align:center;padding:24px">沒有符合的會員</div>`
+   :ph?`<div style="display:flex;flex-direction:column;gap:8px">${L.map(m=>`<button class="mcard" data-mem="${m.id}"><b>${m.name}</b>${chip(...SL[m.st])}<span class="s13 mute">${m.plan}・${m.left}・到期 ${m.exp}</span><span class="s13 mute">${m.last}</span></button>`).join('')}</div>`
+   :`<div class="tbl"><div class="tr h"><span>會員</span><span>方案</span><span>剩餘</span><span>到期</span><span>最後出席</span><span>狀態</span></div>${L.map(m=>`<button class="tr" data-mem="${m.id}"><b>${m.name}</b><span style="color:#3f3833">${m.plan}</span><span>${m.left}</span><span>${m.exp}</span><span class="mute">${m.last}</span><span>${chip(...SL[m.st])}</span></button>`).join('')}</div>`;
+  return `<div class="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h1>會員</h1><button class="btn p" data-toast="示範版：這裡會打開新增會員表單">＋ 新增會員</button></div>
+  <label><span class="sr">搜尋會員</span><input id="q" class="search" placeholder="搜尋名字或電話" value="${S.q}"></label>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">${fs.map(([k,l,n])=>`<button class="fchip${S.filter===k?' on':''}" data-filter="${k}">${l} ${n}</button>`).join('')}</div>
+  <div id="mlist">${list}</div></div>`}
+
+function qr(){
+  const ck=[['08:52','林小美','私教・王教練','教練完成時扣','掃碼'],['11:48','吳佩珊','TRX 團課','已扣 1 堂，剩 1 堂','掃碼'],['11:50','陳大明','TRX 團課','無限方案，不扣堂','掃碼'],['11:55','李建宏','TRX 團課','無限方案，不扣堂','掃碼'],['11:58','鄭家豪','TRX 團課','已扣 1 堂，剩 6 堂','補簽'],['12:03','張雅婷','TRX 團課','已扣 1 堂，剩 13 堂','掃碼']];
+  return `<div class="wrap"><h1>簽到</h1><div class="two">
+  <section class="card" style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:18px">
+   <b style="font-size:17px">小森訓練室・簽到 QR code</b>
+   <div class="qr" role="img" aria-label="場館簽到 QR code（示範圖）">${QR}</div>
+   <div class="mute" style="font-size:14px;max-width:340px">印出來貼在門口。會員用 app 掃描就會簽到；有預約的課自動扣堂，沒預約會先問要上哪一堂。</div>
+   <div style="display:flex;gap:8px"><button class="btn" data-toast="示範版：會打開列印畫面">列印</button><button class="btn" data-toast="示範版：會下載 QR code 圖片">下載圖片</button></div>
+  </section>
+  <section class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2>今天已簽到 6 人</h2><button class="btn soft" data-toast="選會員和課程就能補簽">手動補簽</button></div>
+   ${ck.map(([t,n,c,d,h])=>`<div class="row3" style="grid-template-columns:48px minmax(0,1fr) auto"><span class="mute" style="font-size:14px">${t}</span><span style="min-width:0"><b>${n}</b><span class="s13 mute" style="display:block">${c}・${d}</span></span><span class="pill">${h}</span></div>`).join('')}
+   <div class="note" style="margin-top:10px">扣堂規則：團課掃碼就扣堂；私教課由教練按「完成上課」才扣，掃碼只記出席，不會重複扣。</div>
+  </section></div></div>`}
+
+function pay(){
+  return `<div class="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px"><h1>教練薪資</h1><span class="mute" style="font-size:14px">2026 年 12 月・每月 5 號結算</span></div>
+  <div class="kpi3"><div class="card"><div class="lab">應付教練合計</div><div class="big">$37,500</div></div><div class="card"><div class="lab">應收場地費</div><div class="big">$6,000</div></div><div class="card"><div class="lab">已確認</div><div class="big">1 / 3 位</div></div></div>
+  ${C.map(c=>`<button class="mcard" data-coach="${c.id}" style="padding:14px 16px"><b style="font-size:17px">${c.name}</b><b style="font-size:18px;color:${c.neg?'#b91c1c':'#17130f'}">${c.amt}</b><span class="s13 mute">${c.sum}</span>${chip(c.state,c.k)}</button>`).join('')}
+  </div>`}
+
+function fin(){
+  const bv=[52,58,61,66,69,71.3],ms=['7月','8月','9月','10月','11月','12月'];
+  const led=[['12/24','團課 3 個月無限','李建宏','轉帳','+$12,000',1],['12/22','團課 10 堂','吳佩珊','現金','+$5,000',1],['12/20','私教 12 堂','黃志豪','轉帳','+$19,200',1],['12/18','退款：團課 5 堂未上','王曉明','轉帳','−$2,400',0],['12/15','場地費 12/1–12/15','陳教練','轉帳','+$3,000',1],['12/05','11 月教練薪資','王教練・林教練','轉帳','−$35,880',0]];
+  return `<div class="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px"><h1>財務</h1><button class="btn" data-toast="已匯出 12 月收支 Excel（示範）">匯出 Excel 給會計</button></div>
+  <div class="card"><div class="mute" style="font-size:14px">12 月損益</div>
+   <div class="pl"><span>營收（會員這個月上掉的課）</span><b>$71,250</b><span>場地費收入（外部教練租場）</span><b>+ $6,000</b><span>教練薪資</span><b>− $37,500</b>
+   <span style="border-top:1px solid #e7e1da;padding-top:6px;font-weight:700">本月淨利</span><b style="border-top:1px solid #e7e1da;padding-top:6px;font-size:20px;color:#047857">$39,750</b></div>
+   <div class="note" style="margin-top:10px">實收 $86,400 和營收不一樣：會員先付的錢先算「預收款」，上一堂課才算一堂的營收。這樣賣很多方案的月份，不會看起來賺很多、之後卻要還很多課。</div></div>
+  <div class="card"><div class="mute" style="font-size:14px;margin-bottom:8px">近 6 個月營收</div>
+   <div class="bars">${bv.map((v,i)=>`<div class="bar"><span style="font-size:12px;color:#3f3833">$${v}k</span><b style="height:${Math.round(v/75*100)}%;background:${i===5?'#ea580c':'#f5c9a8'}"></b><span class="sm">${ms[i]}</span></div>`).join('')}</div></div>
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px"><h2>收支紀錄</h2><span class="s13 mute">每筆都留紀錄，不能改，只能沖銷</span></div>
+   ${led.map(([d,it,w,h,a,p])=>`<div class="row3" style="grid-template-columns:46px minmax(0,1fr) auto"><span class="s13 mute">${d}</span><span style="min-width:0"><span style="display:block">${it}</span><span class="s13 mute">${w}・${h}</span></span><b style="color:${p?'#047857':'#b91c1c'}">${a}</b></div>`).join('')}</div>
+  </div>`}
+
+function memDrawer(){const m=M.find(x=>x.id===S.mem);if(!m)return'';
+  return `<div class="ov" data-close="1"><div class="drawer" role="dialog" aria-label="會員資料">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h2 style="font-size:22px">${m.name}</h2><div class="mute" style="font-size:14px">${m.phone}・加入 ${m.since}</div></div><button class="x" data-close="1" aria-label="關閉">×</button></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">${chip(...SL[m.st])}<span class="pill">${m.tag}</span></div>
+  <div class="blk"><div style="display:flex;justify-content:space-between"><b>${m.plan}</b><span class="mute" style="font-size:14px">到期 ${m.exp}</span></div><div class="prog"><i style="width:${m.pct}%"></i></div><div class="s13 mute">${m.usage}</div></div>
+  <div><b>最近出席</b>${m.att.map(([d,c,h])=>`<div class="li"><span>${d}・${c}</span><span class="mute">${h}</span></div>`).join('')}</div>
+  <div><b>消費紀錄</b>${m.buys.map(([d,i,a])=>`<div class="li"><span>${d}・${i}</span><b>${a}</b></div>`).join('')}</div>
+  <div style="display:flex;gap:8px;margin-top:auto;flex-wrap:wrap"><button class="btn" style="flex:1 1 160px;min-height:46px;border-radius:12px" data-toast="已複製續約提醒，貼到 LINE 傳給會員">複製續約提醒</button><button class="btn p" style="flex:1 1 120px;min-height:46px;border-radius:12px" data-toast="示範版：這裡會打開賣方案表單">賣新方案</button></div>
+  </div></div>`}
+function coachDrawer(){const c=C.find(x=>x.id===S.coach);if(!c)return'';
+  return `<div class="ov" data-close="1"><div class="drawer" role="dialog" aria-label="薪資結算單">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h2 style="font-size:22px">${c.name}・12 月結算單</h2><div class="mute" style="font-size:14px">${c.type}</div></div><button class="x" data-close="1" aria-label="關閉">×</button></div>
+  ${c.blocks.map(([t,ls,sub])=>`<div class="blk"><b>${t}</b>${ls.map(([l,r])=>`<div class="li"><span>${l}</span><span>${r}</span></div>`).join('')}<div style="display:flex;justify-content:space-between;padding-top:6px;font-weight:700"><span>小計</span><span>${sub}</span></div></div>`).join('')}
+  <div style="display:flex;justify-content:space-between;align-items:center;border-top:2px solid #17130f;padding-top:10px"><b style="font-size:16px">${c.total}</b><b style="font-size:22px;color:${c.neg?'#b91c1c':'#17130f'}">${c.amt}</b></div>
+  <div style="display:flex;gap:8px;margin-top:auto;flex-wrap:wrap"><button class="btn" style="flex:1 1 120px;min-height:46px;border-radius:12px" data-toast="示範版：會下載 PDF 結算單">匯出 PDF</button><button class="btn p" style="flex:1 1 160px;min-height:46px;border-radius:12px" data-toast="已傳給教練，等對方確認">傳給教練確認</button></div>
+  </div></div>`}
+
+function render(){
+  const ph=isPhone(),app=document.getElementById('app'),
+    nav=[['home','總覽'],['mem','會員'],['qr','簽到'],['pay','教練薪資'],['fin','財務']].map(([k,l])=>`<button class="nb${S.tab===k?' on':''}" data-go="${k}">${l}</button>`).join('');
+  const page={home,mem:()=>members(ph),qr,pay,fin}[S.tab]();
+  const keepScroll=app.querySelector('main')?.scrollTop||0,focusQ=document.activeElement?.id==='q';
+  app.className='app'+(ph?' phone':'');
+  app.innerHTML=(ph?'':`<nav class="side" aria-label="主選單"><div style="padding:4px 10px 18px"><b style="font-size:18px">小森訓練室</b><div class="s13 mute">場館管理</div><span class="demo">示範版・資料都是假的</span></div>${nav}<div class="s13 mute" style="margin-top:auto;padding:10px">王店長・方案：工作室版</div></nav>`)
+    +`<main>${ph?'<div class="demo-bar">示範版・資料都是假的，按鈕不會真的送出</div>':''}${page}</main>`+(ph?`<nav class="tabs" aria-label="主選單">${nav}</nav>`:'')
+    +memDrawer()+coachDrawer()+(S.toast?`<div class="toast" role="status">${S.toast}</div>`:'');
+  const mn=app.querySelector('main');if(mn&&!S._newTab)mn.scrollTop=keepScroll;S._newTab=false;
+  if(focusQ){const q=document.getElementById('q');q.focus();q.setSelectionRange(q.value.length,q.value.length)}
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-go],[data-todo],[data-filter],[data-mem],[data-coach],[data-toast],[data-close]');if(!b)return;
+  const d=b.dataset;
+  if(d.close&&(e.target===b||b.classList.contains('x')))return set({mem:null,coach:null});
+  if(d.close)return;
+  if(d.go)return set({tab:d.go,mem:null,coach:null,_newTab:true});
+  if(d.todo)return set({tab:'mem',filter:d.todo,_newTab:true});
+  if(d.filter)return set({filter:d.filter});
+  if(d.mem)return set({mem:+d.mem});
+  if(d.coach)return set({coach:d.coach});
+  if(d.toast)return flash(d.toast);
+});
+document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(S.mem||S.coach))set({mem:null,coach:null})});
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(render,100)});
+render();
+</script>
+</body>
+</html>
