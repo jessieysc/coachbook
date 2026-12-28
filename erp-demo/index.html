@@ -130,7 +130,7 @@ h1{margin:0;font-size:24px}h2{margin:0;font-size:17px}h3{margin:0;font-size:15px
 <body>
 <div id="app" class="app"></div>
 <script>
-/* 阡然訓練室・場館管理系統（示範版）：所有資料都是示範用的假資料，不會存到任何地方 */
+/* 阡然訓練室・場館管理系統（示範版）：所有資料皆為模擬資料，不會儲存 */
 const S={tab:'home',view:'members',filter:'all',q:'',mem:null,coach:null,cls:null,qr:false,toast:'',day:4,sv:'week',mday:25,contacted:{},confirmed:false,locked:false,rates:false,held:{}};
 const I={
  home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
@@ -140,38 +140,38 @@ const I={
  fin:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
  qr:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>'};
 const ic=(k,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
-const SL={ok:['正常','ok'],exp:['快到期','warn'],low:['堂數快用完','warn'],risk:['流失風險','bad'],hold:['停卡中','hold'],used:['已用完','mute']};
+const SL={ok:['正常','ok'],exp:['快到期','warn'],low:['快到期','warn'],risk:['流失風險','bad'],hold:['停卡中','hold'],used:['已用完','mute']};
 const M=[
- {id:1,name:'林小美',phone:'0912-xxx-301',since:'2026/03',plan:'私教 10 堂・王教練',left:'剩 2 堂',exp:'1/10',st:'low',tag:'減脂',pct:80,usage:'已上 8 堂、剩 2 堂',wk:[2,2,2,1,2,2,1,2],att:[['12/23','私教・王教練','教練完成'],['12/18','私教・王教練','教練完成'],['12/11','私教・王教練','教練完成']],buys:[['3/02','私教 10 堂','$16,800'],['8/15','私教 10 堂','$16,800']],notes:[['12/20','王教練','想續約，但希望改成每週 1 次']]},
- {id:2,name:'陳大明',phone:'0933-xxx-118',since:'2026/09',plan:'團課 3 個月無限',left:'不限堂數',exp:'12/31',st:'exp',tag:'團課',pct:93,usage:'3 個月方案，還有 3 天到期',wk:[3,3,2,3,3,2,3,3],att:[['12/24','核心訓練','掃碼'],['12/22','TRX','掃碼'],['12/19','核心訓練','掃碼']],buys:[['9/30','團課 3 個月無限','$12,000']],notes:[]},
- {id:3,name:'張雅婷',phone:'0920-xxx-552',since:'2026/05',plan:'團課 20 堂',left:'剩 14 堂',exp:'3/01',st:'risk',lv:'h',why:'已經 46 天沒來，之前每週來 2 次',tag:'團課',pct:30,usage:'已上 6 堂、剩 14 堂',wk:[2,2,1,0,0,0,0,0],att:[['11/12','TRX','掃碼'],['11/05','核心訓練','掃碼']],buys:[['9/01','團課 20 堂','$9,000']],notes:[['11/20','Jeff','說工作變忙，12 月再回來']]},
- {id:4,name:'黃志豪',phone:'0958-xxx-774',since:'2026/12',plan:'私教 12 堂・林教練',left:'剩 9 堂',exp:'4/20',st:'ok',tag:'增肌',pct:25,usage:'已上 3 堂、剩 9 堂',wk:[0,0,0,0,0,1,1,1],att:[['12/24','私教・林教練','教練完成'],['12/22','私教・林教練','教練完成']],buys:[['12/20','私教 12 堂','$19,200']],notes:[['12/18','Jeff','體驗後當天成交，朋友介紹']]},
+ {id:1,name:'林小美',phone:'0912-xxx-301',since:'2026/03',plan:'私教 10 堂・王教練',left:'剩 2 堂',exp:'1/10',st:'low',tag:'減脂',pct:80,usage:'已上 8 堂、剩 2 堂',wk:[2,2,2,1,2,2,1,2],att:[['12/23','私教・王教練','教練完成'],['12/18','私教・王教練','教練完成'],['12/11','私教・王教練','教練完成']],buys:[['3/02','私教 10 堂','$16,800'],['8/15','私教 10 堂','$16,800']],notes:[['12/20','王教練','有意續約，希望調整為每週 1 次']]},
+ {id:2,name:'陳大明',phone:'0933-xxx-118',since:'2026/09',plan:'團課 3 個月方案',left:'不限堂數',exp:'12/31',st:'exp',tag:'團課',pct:93,usage:'3 個月方案，3 天後到期',wk:[3,3,2,3,3,2,3,3],att:[['12/24','核心訓練','掃碼'],['12/22','TRX','掃碼'],['12/19','核心訓練','掃碼']],buys:[['9/30','團課 3 個月方案','$12,000']],notes:[]},
+ {id:3,name:'張雅婷',phone:'0920-xxx-552',since:'2026/05',plan:'團課 20 堂',left:'剩 14 堂',exp:'3/01',st:'risk',lv:'h',why:'已 46 天未出席，先前每週 2 次',tag:'團課',pct:30,usage:'已上 6 堂、剩 14 堂',wk:[2,2,1,0,0,0,0,0],att:[['11/12','TRX','掃碼'],['11/05','核心訓練','掃碼']],buys:[['9/01','團課 20 堂','$9,000']],notes:[['11/20','Jeff','工作繁忙，預計 12 月恢復上課']]},
+ {id:4,name:'黃志豪',phone:'0958-xxx-774',since:'2026/12',plan:'私教 12 堂・林教練',left:'剩 9 堂',exp:'4/20',st:'ok',tag:'增肌',pct:25,usage:'已上 3 堂、剩 9 堂',wk:[0,0,0,0,0,1,1,1],att:[['12/24','私教・林教練','教練完成'],['12/22','私教・林教練','教練完成']],buys:[['12/20','私教 12 堂','$19,200']],notes:[['12/18','Jeff','體驗當日成交，親友介紹']]},
  {id:5,name:'吳佩珊',phone:'0987-xxx-260',since:'2026/10',plan:'團課 10 堂',left:'剩 1 堂',exp:'1/05',st:'low',tag:'團課',pct:90,usage:'已上 9 堂、剩 1 堂',wk:[1,2,1,1,2,1,1,1],att:[['12/22','TRX','掃碼'],['12/17','核心訓練','掃碼']],buys:[['10/22','團課 10 堂','$5,000']],notes:[]},
- {id:6,name:'李建宏',phone:'0911-xxx-905',since:'2026/12',plan:'團課 3 個月無限',left:'不限堂數',exp:'3/24',st:'ok',tag:'團課',pct:5,usage:'3 個月方案，剛開始',wk:[0,0,0,0,0,0,1,2],att:[['12/24','核心訓練','掃碼']],buys:[['12/24','團課 3 個月無限','$12,000']],notes:[]},
- {id:7,name:'周怡君',phone:'0935-xxx-417',since:'2026/06',plan:'私教 6 堂・王教練',left:'剩 0 堂',exp:'—',st:'used',tag:'體態',pct:100,usage:'6 堂都上完了',wk:[1,1,1,1,1,1,1,0],att:[['12/20','私教・王教練','教練完成']],buys:[['10/01','私教 6 堂','$10,200']],notes:[]},
- {id:8,name:'鄭家豪',phone:'0966-xxx-683',since:'2026/08',plan:'團課 10 堂',left:'剩 7 堂',exp:'2/15',st:'risk',lv:'m',why:'出席從每週 2 次掉到 2 週 1 次',tag:'團課',pct:30,usage:'已上 3 堂、剩 7 堂',wk:[2,2,2,1,1,0,1,0],att:[['12/09','核心訓練','掃碼'],['11/27','TRX','掃碼']],buys:[['8/15','團課 10 堂','$5,000']],notes:[]},
- {id:9,name:'蔡宜蓁',phone:'0939-xxx-226',since:'2026/04',plan:'團課 3 個月無限',left:'停卡中',exp:'2/20',st:'hold',hold:'12/10–1/09 停卡（出國），到期日已自動延後 30 天',tag:'團課',pct:55,usage:'停卡期間不算天數',wk:[2,3,2,2,1,0,0,0],att:[['12/08','TRX','掃碼']],buys:[['10/21','團課 3 個月無限','$12,000']],notes:[['12/09','Jeff','出國一個月，1/10 回來']]},
- {id:10,name:'許凱文',phone:'0972-xxx-318',since:'2026/07',plan:'私教 12 堂・王教練',left:'剩 3 堂',exp:'2/28',st:'risk',lv:'m',why:'剩 3 堂，已經 3 週沒預約',tag:'肌力',pct:75,usage:'已上 9 堂、剩 3 堂',wk:[1,1,1,1,0,0,0,0],att:[['12/03','私教・王教練','教練完成']],buys:[['7/10','私教 12 堂','$19,200']],notes:[]}];
+ {id:6,name:'李建宏',phone:'0911-xxx-905',since:'2026/12',plan:'團課 3 個月方案',left:'不限堂數',exp:'3/24',st:'ok',tag:'團課',pct:5,usage:'3 個月方案，剛啟用',wk:[0,0,0,0,0,0,1,2],att:[['12/24','核心訓練','掃碼']],buys:[['12/24','團課 3 個月方案','$12,000']],notes:[]},
+ {id:7,name:'周怡君',phone:'0935-xxx-417',since:'2026/06',plan:'私教 6 堂・王教練',left:'剩 0 堂',exp:'—',st:'used',tag:'體態',pct:100,usage:'6 堂已全數使用',wk:[1,1,1,1,1,1,1,0],att:[['12/20','私教・王教練','教練完成']],buys:[['10/01','私教 6 堂','$10,200']],notes:[]},
+ {id:8,name:'鄭家豪',phone:'0966-xxx-683',since:'2026/08',plan:'團課 10 堂',left:'剩 7 堂',exp:'2/15',st:'risk',lv:'m',why:'出席頻率由每週 2 次降至每 2 週 1 次',tag:'團課',pct:30,usage:'已上 3 堂、剩 7 堂',wk:[2,2,2,1,1,0,1,0],att:[['12/09','核心訓練','掃碼'],['11/27','TRX','掃碼']],buys:[['8/15','團課 10 堂','$5,000']],notes:[]},
+ {id:9,name:'蔡宜蓁',phone:'0939-xxx-226',since:'2026/04',plan:'團課 3 個月方案',left:'停卡中',exp:'2/20',st:'hold',hold:'12/10–1/09 停卡（出國），到期日已自動延後 30 天',tag:'團課',pct:55,usage:'停卡期間不計入使用天數',wk:[2,3,2,2,1,0,0,0],att:[['12/08','TRX','掃碼']],buys:[['10/21','團課 3 個月方案','$12,000']],notes:[['12/09','Jeff','出國一個月，預計 1/10 恢復']]},
+ {id:10,name:'許凱文',phone:'0972-xxx-318',since:'2026/07',plan:'私教 12 堂・王教練',left:'剩 3 堂',exp:'2/28',st:'risk',lv:'m',why:'剩 3 堂，已 3 週未預約',tag:'肌力',pct:75,usage:'已上 9 堂、剩 3 堂',wk:[1,1,1,1,0,0,0,0],att:[['12/03','私教・王教練','教練完成']],buys:[['7/10','私教 12 堂','$19,200']],notes:[]}];
 const L=[
- ['新詢問',[['王思穎','LINE 官方帳號','12/27 問減脂團課','1 天前'],['劉昱廷','IG 私訊','12/26 問私教價格','2 天前']]],
- ['已約體驗',[['洪雅琪','朋友介紹','12/30（二）19:00 核心團課',''],['簡志明','Google 地圖','12/29（一）20:00 私教・王教練','']]],
- ['體驗後待成交',[['林佳穎','LINE 官方帳號','12/22 體驗，報價私教 12 堂 $19,200','6 天沒聯絡'],['陳柏宇','路過','12/20 體驗 TRX，在考慮 3 個月方案','8 天沒聯絡']]],
- ['本月成交',[['黃志豪','朋友介紹','私教 12 堂 $19,200',''],['李建宏','IG 私訊','團課 3 個月 $12,000','']]]];
+ ['新詢問',[['王思穎','LINE 官方帳號','12/27 詢問減脂團課','1 天前'],['劉昱廷','IG 私訊','12/26 詢問私教價格','2 天前']]],
+ ['已約體驗',[['洪雅琪','親友介紹','12/30（二）19:00 核心團課',''],['簡志明','Google 地圖','12/29（一）20:00 私教・王教練','']]],
+ ['體驗後待成交',[['林佳穎','LINE 官方帳號','12/22 體驗，報價私教 12 堂 $19,200','6 天未聯絡'],['陳柏宇','現場來訪','12/20 體驗 TRX，考慮 3 個月方案中','8 天未聯絡']]],
+ ['本月成交',[['黃志豪','親友介紹','私教 12 堂 $19,200',''],['李建宏','IG 私訊','團課 3 個月 $12,000','']]]];
 const C=[
  {id:'w',name:'王教練',type:'場館專任教練・私教分潤＋團課課費',amt:'$26,220',sum:'私教 28 堂（45%）・團課 4 堂',state:'已確認',k:'ok',total:'場館應付',neg:false,
   blocks:[['私教課 28 堂',[['本月私教營收','$47,600'],['級距：1–15 堂 35%・16–24 堂 40%・25 堂以上 45%','整月適用 45%'],['分潤 47,600 × 45%','$21,420']],'$21,420'],
-          ['團課 4 堂（每堂固定）',[['12/04 TRX・8 人','$1,200'],['12/11 TRX・7 人','$1,200'],['12/18 TRX・8 人','$1,200'],['12/25 TRX・6 人','$1,200']],'$4,800']]},
+          ['團課 4 堂（每堂固定課費）',[['12/04 TRX・8 人','$1,200'],['12/11 TRX・7 人','$1,200'],['12/18 TRX・8 人','$1,200'],['12/25 TRX・6 人','$1,200']],'$4,800']]},
  {id:'l',name:'林教練',type:'場館專任教練・私教分潤＋團課課費',amt:'$11,280',sum:'私教 14 堂（35%）・團課 4 堂',state:'待確認',k:'warn',total:'場館應付',neg:false,
   blocks:[['私教課 14 堂',[['本月私教營收','$22,400'],['級距：1–15 堂 35%・16–24 堂 40%','整月適用 35%'],['分潤 22,400 × 35%','$7,840']],'$7,840'],
           ['團課 4 堂（依人數）',[['12/03 核心・10 人','$950'],['12/10 核心・8 人','$830'],['12/17 核心・7 人','$770'],['12/24 核心・9 人','$890']],'$3,440']]},
- {id:'c',name:'陳教練',type:'外部教練租場・自己收學員費用',amt:'−$6,000',sum:'自帶學員 20 堂・場地費每堂 $300',state:'待確認',k:'warn',total:'教練應付場館',neg:true,
+ {id:'c',name:'陳教練',type:'外部教練租借場地・學員費用自收',amt:'−$6,000',sum:'自有學員 20 堂・場地費每堂 $300',state:'待確認',k:'warn',total:'教練應付場館',neg:true,
   blocks:[['場地使用 20 堂',[['12/01–12/15','10 堂 × $300'],['12/16–12/31','10 堂 × $300']],'$6,000']]}];
 const W=[['一',21,[['12:00','TRX 團課','王教練','w',7,8],['19:00','核心訓練','林教練','l',9,10]]],
  ['二',22,[['09:00','私教・林小美','王教練','pt',1,1],['19:30','伸展放鬆','林教練','l',5,10]]],
  ['三',23,[['12:00','TRX 團課','王教練','w',8,8,2],['19:00','核心訓練','林教練','l',7,10]]],
  ['四',24,[['19:00','私教・黃志豪','林教練','pt',1,1],['20:00','私教・許凱文','王教練','pt',0,1]]],
  ['五',25,[['09:00','私教・林小美','王教練','pt',1,1],['12:00','TRX 團課','王教練','w',6,8],['19:00','核心訓練','林教練','l',8,10],['20:00','私教・黃志豪','林教練','pt',1,1]]],
- ['六',26,[['10:00','戶外跑步團','王教練','w',10,12]]],
+ ['六',26,[['10:00','戶外跑步課','王教練','w',10,12]]],
  ['日',27,[]]];
 const QR=(()=>{const N=25,o=[];let s=7;const r=()=>{s=(s*9301+49297)%233280;return s/233280};
   const f=(y0,x0)=>{for(const[R,K]of[[0,0],[0,N-7],[N-7,0]]){const y=y0-R,x=x0-K;if(y>=0&&y<7&&x>=0&&x<7)return(y===0||y===6||x===0||x===6||(y>=2&&y<=4&&x>=2&&x<=4))?1:0}return null};
@@ -190,27 +190,27 @@ function home(ph){
   const R=risky(),todo=R.filter(m=>!S.contacted[m.id]).length,today=W[4][2];
   return `<div class="wrap">
   <div class="head"><div><div class="mute" style="font-size:14px">12 月 25 日（五）</div><h1>早安，Jeff</h1></div>
-   <div class="qa"><button class="btn p" data-toast="示範版：會打開賣方案表單（選會員、方案、收款方式）">＋ 賣方案</button><button class="btn" data-toast="示範版：會打開新增會員表單">新增會員</button><button class="btn" data-toast="示範版：會打開記一筆收支">記一筆收支</button><button class="btn" data-qr="1">簽到 QR</button></div></div>
+   <div class="qa"><button class="btn p" data-toast="示範版：將開啟賣方案表單（選會員、方案、收款方式）">＋ 賣方案</button><button class="btn" data-toast="示範版：將開啟新增會員表單">新增會員</button><button class="btn" data-toast="示範版：將開啟記一筆收支">記一筆收支</button><button class="btn" data-qr="1">簽到 QR</button></div></div>
   <div class="kpi">
    <div class="card"><div class="lab">有效會員</div><div class="big">46 人</div><div class="sm"><span class="up">本月 +4 新會員</span>・<span class="down">流失 1</span></div></div>
-   <div class="card"><div class="lab">本月營收（已上課）</div><div class="big">$71,250</div><div class="sm up">比上月 +3.3%</div></div>
-   <div class="card"><div class="lab">預收款（還沒上的課）</div><div class="big">$158,900</div><div class="sm">會員已付、還沒用的堂數</div></div>
+   <div class="card"><div class="lab">本月營收（已上課）</div><div class="big">$71,250</div><div class="sm up">較上月 +3.3%</div></div>
+   <div class="card"><div class="lab">預收款（未上課）</div><div class="big">$158,900</div><div class="sm">會員已付款、尚未使用的堂數</div></div>
    <div class="card"><div class="lab">團課坐滿率</div><div class="big">78%</div><div class="sm">未到率 4%・候補 2 人</div></div>
   </div>
   <div class="two">
    <section class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>這週要關心的會員</h2><span class="s13 mute">${todo?`還有 ${todo} 位沒聯絡`:'都聯絡過了'}</span></div>
-    <div class="s13 mute" style="margin:2px 0 4px">系統依出席變化和剩餘堂數，找出可能不再來的人。建議每週看兩次。</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>本週需關懷的會員</h2><span class="s13 mute">${todo?`尚有 ${todo} 位未聯絡`:'已全數聯絡'}</span></div>
+    <div class="s13 mute" style="margin:2px 0 4px">系統依出席變化與剩餘堂數，列出可能流失的會員，建議每週檢視兩次。</div>
     ${R.map(m=>{const c=S.contacted[m.id];return `<div class="risk"><div style="min-width:0"><span class="lvl ${m.lv}">${m.lv==='h'?'高風險':'中風險'}</span><button class="link" style="min-height:0;color:#17130f" data-mem="${m.id}">${m.name}</button><div class="s13 mute">${m.why}・${m.plan}</div></div>
-      <div style="display:flex;gap:6px">${c?`<span class="btn s done" style="display:inline-flex;align-items:center">已聯絡 12/25</span>`:`<button class="btn s" data-copy="${m.id}">複製關心訊息</button><button class="btn s soft" data-contact="${m.id}">標記已聯絡</button>`}</div></div>`}).join('')}
-    <div class="risk" style="grid-template-columns:1fr auto"><span><span class="lvl m" style="background:#fff7ed">續約</span>${cnt('exp')} 位快到期・${cnt('low')} 位堂數快用完（剩 2 堂以下）</span><button class="link" data-todo="exp">看名單 ›</button></div>
+      <div style="display:flex;gap:6px">${c?`<span class="btn s done" style="display:inline-flex;align-items:center">已聯絡 12/25</span>`:`<button class="btn s" data-copy="${m.id}">複製關懷訊息</button><button class="btn s soft" data-contact="${m.id}">標記已聯絡</button>`}</div></div>`}).join('')}
+    <div class="risk" style="grid-template-columns:1fr auto"><span><span class="lvl m" style="background:#fff7ed">續約</span>${cnt('exp')+cnt('low')} 位快到期（期限將至 ${cnt('exp')} 位・剩 2 堂以下 ${cnt('low')} 位）</span><button class="link" data-todo="exp">查看名單 ›</button></div>
    </section>
    <div style="display:flex;flex-direction:column;gap:${ph?12:16}px">
-    <section class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2>今日課程</h2><button class="link" data-go="sch">看課表 ›</button></div>
-     ${today.map(([t,ti,co,k,b,c])=>`<button class="row" style="width:100%;text-align:left;background:none;border:0;border-top:1px solid #f0ebe5" data-cls="4-${t}"><b>${t}</b><span style="min-width:0"><span style="display:block">${ti}</span><span class="s13 mute">${co}</span></span>${t==='09:00'?chip('已完成','ok'):t==='12:00'?chip('簽到 4/6','warn'):chip(k==='pt'?'還沒開始':`${b}/${c} 人`,'mute')}</button>`).join('')}</section>
+    <section class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2>今日課程</h2><button class="link" data-go="sch">查看課表 ›</button></div>
+     ${today.map(([t,ti,co,k,b,c])=>`<button class="row" style="width:100%;text-align:left;background:none;border:0;border-top:1px solid #f0ebe5" data-cls="4-${t}"><b>${t}</b><span style="min-width:0"><span style="display:block">${ti}</span><span class="s13 mute">${co}</span></span>${t==='09:00'?chip('已完成','ok'):t==='12:00'?chip('簽到 4/6','warn'):chip(k==='pt'?'未開始':`${b}/${c} 人`,'mute')}</button>`).join('')}</section>
     <section class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2>本月新客</h2><button class="link" data-leads="1">潛在客戶 ›</button></div>
-     <div class="funnel"><div class="fn"><b>12</b><span class="s12">詢問</span></div><div class="fn"><b>8</b><span class="s12">約體驗</span></div><div class="fn"><b>7</b><span class="s12">來體驗</span></div><div class="fn last"><b>4</b><span class="s12">成交</span></div></div>
-     <div class="s13 mute" style="margin-top:8px">詢問到成交 33%・<span class="stale">2 位體驗後超過 5 天沒聯絡</span></div></section>
+     <div class="funnel"><div class="fn"><b>12</b><span class="s12">詢問</span></div><div class="fn"><b>8</b><span class="s12">預約體驗</span></div><div class="fn"><b>7</b><span class="s12">已體驗</span></div><div class="fn last"><b>4</b><span class="s12">成交</span></div></div>
+     <div class="s13 mute" style="margin-top:8px">詢問成交率 33%・<span class="stale">2 位體驗後逾 5 天未聯絡</span></div></section>
    </div>
   </div></div>`}
 
@@ -219,7 +219,7 @@ function dayCls(d){const wi=wdOf(d);if(d>=21&&d<=27)return W[wi][2];
   return W[wi][2].map(([t,ti,co,k,b,c,wl])=>{if(k==='pt')return[t,ti,co,k,d>27?d%2:1,c];let n=Math.max(2,Math.min(c,b+(d*7)%3-1));if(d>27)n=Math.max(2,n-3);return[t,ti,co,k,n,c,0]})}
 function schedule(ph){
   const mon=S.sv==='month';
-  const card=(di,[t,ti,co,k,b,c,wl],date)=>`<button class="cls ${k}" data-cls="${di}-${t}-${date}"><b>${t}</b> ${ti}<div class="mute">${co}</div>${k==='pt'?`<div class="s12 mute">${b?'已預約':'空堂可約'}</div>`:`<div class="s12" style="display:flex;justify-content:space-between"><span>${b}/${c} 人</span>${wl?`<span class="stale">候補 ${wl}</span>`:''}</div><div class="fill"><i style="width:${Math.round(b/c*100)}%;background:${fillColor(b,c)}"></i></div>`}</button>`;
+  const card=(di,[t,ti,co,k,b,c,wl],date)=>`<button class="cls ${k}" data-cls="${di}-${t}-${date}"><b>${t}</b> ${ti}<div class="mute">${co}</div>${k==='pt'?`<div class="s12 mute">${b?'已預約':'可預約'}</div>`:`<div class="s12" style="display:flex;justify-content:space-between"><span>${b}/${c} 人</span>${wl?`<span class="stale">候補 ${wl}</span>`:''}</div><div class="fill"><i style="width:${Math.round(b/c*100)}%;background:${fillColor(b,c)}"></i></div>`}</button>`;
   const dot=c=>`<i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c};margin-right:4px"></i>`;
   const legend=`<div class="s13 mute" style="display:flex;gap:14px;flex-wrap:wrap"><span>${dot('#fed7aa')}王教練團課</span><span>${dot('#bfdbfe')}林教練團課</span><span>${dot('#e7e1da')}私教課</span>${mon?`<span><i style="display:inline-block;width:3px;height:10px;background:#b91c1c;margin-right:4px"></i>額滿</span>`:''}</div>`;
   const seg=`<div class="seg" role="tablist"><button role="tab" class="${!mon?'on':''}" data-sv="week">週</button><button role="tab" class="${mon?'on':''}" data-sv="month">月</button></div>`;
@@ -229,7 +229,7 @@ function schedule(ph){
     body=ph?`<div class="days">${W.map(([d,n],i)=>`<button class="dchip${S.day===i?' on':''}" data-day="${i}">${d}<b>${n}</b></button>`).join('')}</div>
      <div style="display:flex;flex-direction:column;gap:8px">${W[S.day][2].length?W[S.day][2].map(x=>card(S.day,x,W[S.day][1])).join(''):'<div class="card mute" style="text-align:center">休館</div>'}</div>`
      :`<div class="week">${W.map(([d,n,cs],i)=>`<div class="day${i===4?' today':''}"><div class="dh"><span>週${d}</span><b>12/${n}</b></div>${cs.length?cs.map(x=>card(i,x,n)).join(''):'<div class="s13 mute" style="margin:auto">休館</div>'}</div>`).join('')}</div>`;
-    note='這週團課坐滿 78%。週三 12:00 TRX 額滿、有 2 人候補，可以考慮加開；週二 19:30 伸展只坐一半。';
+    note='本週團課坐滿率 78%。週三 12:00 TRX 額滿且有 2 人候補，建議加開；週二 19:30 伸展放鬆坐滿率僅 50%。';
   }else{
     sub='2026 年 12 月';
     const off=wdOf(1),cells=[];for(let i=0;i<off;i++)cells.push(0);for(let d=1;d<=31;d++)cells.push(d);
@@ -238,17 +238,17 @@ function schedule(ph){
     for(let d=1;d<=31;d++)dayCls(d).forEach(([,, ,k,b,c])=>{if(k==='pt'){if(b)pn++}else{gn++;gb+=b;gc+=c;if(b>=c)full++}});
     const cell=d=>{if(!d)return'<div class="mc blank"></div>';const cs=dayCls(d);
       return `<button class="mc${d===25?' today':''}${d<25?' past':''}${S.mday===d?' sel':''}" data-mday="${d}" aria-label="12 月 ${d} 日，${cs.length?cs.length+' 堂課':'休館'}"><span class="mn">${d}</span>${ph?`<span class="dots">${cs.map(x=>`<i style="background:${col[x[3]]}"></i>`).join('')}</span>`
-        :cs.slice(0,3).map(([t,ti,,k,b,c])=>`<span class="me ${k}${k!=='pt'&&b>=c?' full':''}">${t} ${ti.replace(' 團課','').replace('私教・','私・')}</span>`).join('')+(cs.length>3?`<span class="s12 mute">還有 ${cs.length-3} 堂</span>`:'')}</button>`};
+        :cs.slice(0,3).map(([t,ti,,k,b,c])=>`<span class="me ${k}${k!=='pt'&&b>=c?' full':''}">${t} ${ti.replace(' 團課','').replace('私教・','私・')}</span>`).join('')+(cs.length>3?`<span class="s12 mute">另有 ${cs.length-3} 堂</span>`:'')}</button>`};
     const sel=dayCls(S.mday),swi=wdOf(S.mday);
     body=`<div class="sumrow"><span class="pill">團課 ${gn} 堂</span><span class="pill">平均坐滿 ${Math.round(gb/gc*100)}%</span><span class="pill">額滿 ${full} 堂</span><span class="pill">私教 ${pn} 堂</span></div>
      <div class="mgrid">${'一二三四五六日'.split('').map(x=>`<div class="mh">${x}</div>`).join('')}${cells.map(cell).join('')}</div>
      <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h2>12/${S.mday}（${'一二三四五六日'[swi]}）</h2><span class="s13 mute">${sel.length?sel.length+' 堂課':'休館'}</span></div>
-      <div style="display:grid;grid-template-columns:${ph?'1fr':'repeat(4,minmax(0,1fr))'};gap:8px">${sel.length?sel.map(x=>card(swi,x,S.mday)).join(''):'<div class="s13 mute">這天沒有排課</div>'}</div></div>`;
-    note='12 月週三中午 TRX 幾乎每週都額滿，可以考慮固定加開一班；週二晚上伸展整個月都只坐一半左右。';
+      <div style="display:grid;grid-template-columns:${ph?'1fr':'repeat(4,minmax(0,1fr))'};gap:8px">${sel.length?sel.map(x=>card(swi,x,S.mday)).join(''):'<div class="s13 mute">當日無排課</div>'}</div></div>`;
+    note='12 月週三中午 TRX 幾乎每週額滿，建議固定加開一班；週二晚間伸展放鬆整月坐滿率約五成。';
   }
   return `<div class="wrap">
   <div class="head"><div><h1>課表</h1><div class="mute" style="font-size:14px">${sub}</div></div>
-   <div class="qa" style="${ph?'grid-template-columns:repeat(3,minmax(0,1fr))':''}"><button class="btn" data-toast="示範版：切到${mon?'上個月':'上一週'}">‹ ${mon?'上月':'上週'}</button><button class="btn" data-qr="1">簽到 QR</button><button class="btn p" data-toast="示範版：會打開排團課表單（時間、教練、人數上限、課費，可設每週重複）">＋ 排團課</button></div></div>
+   <div class="qa" style="${ph?'grid-template-columns:repeat(3,minmax(0,1fr))':''}"><button class="btn" data-toast="示範版：切到${mon?'上個月':'上一週'}">‹ ${mon?'上月':'上週'}</button><button class="btn" data-qr="1">簽到 QR</button><button class="btn p" data-toast="示範版：將開啟排團課表單（時間、教練、人數上限、課費，可設每週重複）">＋ 排團課</button></div></div>
   ${seg}${legend}${body}
   <div class="note">${note}</div>
   </div>`}
@@ -257,54 +257,54 @@ function members(ph){
   const leadsView=S.view==='leads';
   const seg=`<div class="seg" role="tablist"><button role="tab" class="${!leadsView?'on':''}" data-view="members">會員 ${M.length}</button><button role="tab" class="${leadsView?'on':''}" data-view="leads">潛在客戶 ${L.slice(0,3).reduce((n,c)=>n+c[1].length,0)}</button></div>`;
   if(leadsView)return `<div class="wrap">
-   <div class="head"><h1>會員</h1><button class="btn p" data-toast="示範版：會打開新增潛在客戶（名字、來源、想上什麼）">＋ 新增潛在客戶</button></div>${seg}
-   <div class="note">從 LINE、IG 來詢問的人先記在這裡，一路追到約體驗、成交。超過 5 天沒聯絡會標紅色。</div>
-   <div class="kan">${L.map(([t,ls],ci)=>`<div class="col"><h3><span>${t}</span><span class="mute">${ls.length}</span></h3>${ls.map(([n,src,txt,ago])=>`<div class="lead"><b>${n}</b><span class="src">${src}</span><div class="s13" style="margin-top:4px">${txt}</div>${ago?`<div class="s12 ${/沒聯絡/.test(ago)?'stale':'mute'}" style="margin-top:2px">${ago}</div>`:''}${ci<3?`<div style="display:flex;gap:6px;margin-top:8px"><button class="btn s" style="flex:1" data-toast="已複製給${n}的訊息，貼到 LINE 就能傳">複製訊息</button><button class="btn s soft" style="flex:1" data-toast="示範版：${['約體驗課','記錄體驗結果','轉成正式會員並賣方案'][ci]}">${['約體驗','體驗完成','成交'][ci]}</button></div>`:''}</div>`).join('')}</div>`).join('')}</div></div>`;
-  const list=M.filter(m=>(S.filter==='all'||stOf(m)===S.filter)&&(!S.q||m.name.includes(S.q)||m.phone.includes(S.q)));
-  const fs=[['all','全部',M.length],['risk','流失風險',cnt('risk')],['exp','快到期',cnt('exp')],['low','堂數快用完',cnt('low')],['hold','停卡中',cnt('hold')],['used','已用完',cnt('used')]];
+   <div class="head"><h1>會員</h1><button class="btn p" data-toast="示範版：將開啟新增潛在客戶（姓名、來源、有興趣的課程）">＋ 新增潛在客戶</button></div>${seg}
+   <div class="note">記錄來自 LINE、IG 等管道的詢問，追蹤至預約體驗與成交。逾 5 天未聯絡將以紅色標示。</div>
+   <div class="kan">${L.map(([t,ls],ci)=>`<div class="col"><h3><span>${t}</span><span class="mute">${ls.length}</span></h3>${ls.map(([n,src,txt,ago])=>`<div class="lead"><b>${n}</b><span class="src">${src}</span><div class="s13" style="margin-top:4px">${txt}</div>${ago?`<div class="s12 ${/未聯絡/.test(ago)?'stale':'mute'}" style="margin-top:2px">${ago}</div>`:''}${ci<3?`<div style="display:flex;gap:6px;margin-top:8px"><button class="btn s" style="flex:1" data-toast="已複製給${n}的訊息，可貼至 LINE 傳送">複製訊息</button><button class="btn s soft" style="flex:1" data-toast="示範版：${['預約體驗課','記錄體驗結果','轉為正式會員並銷售方案'][ci]}">${['預約體驗','體驗完成','成交'][ci]}</button></div>`:''}</div>`).join('')}</div>`).join('')}</div></div>`;
+  const list=M.filter(m=>(S.filter==='all'||stOf(m)===S.filter||(S.filter==='exp'&&stOf(m)==='low'))&&(!S.q||m.name.includes(S.q)||m.phone.includes(S.q)));
+  const fs=[['all','全部',M.length],['risk','流失風險',cnt('risk')],['exp','快到期',cnt('exp')+cnt('low')],['hold','停卡中',cnt('hold')],['used','已用完',cnt('used')]];
   const st=m=>chip(...SL[stOf(m)]);
-  const rows=!list.length?`<div class="card mute" style="text-align:center;padding:24px">沒有符合的會員</div>`
+  const rows=!list.length?`<div class="card mute" style="text-align:center;padding:24px">查無符合的會員</div>`
    :ph?`<div style="display:flex;flex-direction:column;gap:8px">${list.map(m=>`<button class="mcard" data-mem="${m.id}"><b>${m.name}</b>${st(m)}<span class="s13 mute">${m.plan}・${m.left}</span><span class="s13 mute">到期 ${m.exp}</span></button>`).join('')}</div>`
    :`<div class="tbl"><div class="tr h"><span>會員</span><span>方案</span><span>剩餘</span><span>到期</span><span>近 8 週出席</span><span>狀態</span></div>${list.map(m=>`<button class="tr" data-mem="${m.id}"><b>${m.name}</b><span style="color:#3f3833">${m.plan}</span><span>${m.left}</span><span>${m.exp}</span>${spark(m.wk,22)}<span>${st(m)}</span></button>`).join('')}</div>`;
   return `<div class="wrap">
-  <div class="head"><h1>會員</h1><button class="btn p" data-toast="示範版：會打開新增會員表單">＋ 新增會員</button></div>${seg}
-  <label><span class="sr">搜尋會員</span><input id="q" class="search" placeholder="搜尋名字或電話" value="${S.q}"></label>
+  <div class="head"><h1>會員</h1><button class="btn p" data-toast="示範版：將開啟新增會員表單">＋ 新增會員</button></div>${seg}
+  <label><span class="sr">搜尋會員</span><input id="q" class="search" placeholder="搜尋姓名或電話" value="${S.q}"></label>
   <div class="fchips">${fs.map(([k,l,n])=>`<button class="fchip${S.filter===k?' on':''}" data-filter="${k}">${l} ${n}</button>`).join('')}</div>
   ${rows}</div>`}
 
 function pay(ph){
   const step=S.locked?2:1;
   return `<div class="wrap">
-  <div class="head"><div><h1>教練薪資</h1><div class="mute" style="font-size:14px">2026 年 12 月・每月 5 號付款</div></div><div class="qa" style="${ph?'grid-template-columns:repeat(2,minmax(0,1fr))':''}"><button class="btn" data-rates="1">${S.rates?'收起薪資設定':'薪資設定'}</button><button class="btn" data-toast="已匯出 12 月薪資 Excel（示範）">匯出 Excel</button></div></div>
+  <div class="head"><div><h1>教練薪資</h1><div class="mute" style="font-size:14px">2026 年 12 月・每月 5 日發薪</div></div><div class="qa" style="${ph?'grid-template-columns:repeat(2,minmax(0,1fr))':''}"><button class="btn" data-rates="1">${S.rates?'收起薪資設定':'薪資設定'}</button><button class="btn" data-toast="已匯出 12 月薪資 Excel（示範）">匯出 Excel</button></div></div>
   <div class="card"><div class="steps"><span class="step ok"><i>✓</i>系統自動計算</span><span class="sep"></span><span class="step ${step===1?'on':'ok'}"><i>${step===1?'2':'✓'}</i>教練確認（1/3）</span><span class="sep"></span><span class="step ${step===2?'on':''}"><i>3</i>鎖定並付款</span></div>
-   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px"><span class="s13 mute">${S.locked?'12 月已鎖定，數字不會再變動。付完款請標記已付款。':'教練在自己的 app 會看到結算單，按確認就會打勾。全部確認後鎖定本月。'}</span>${S.locked?'<button class="btn s done" data-toast="示範版：標記已付款，會記一筆支出到收支紀錄">標記已付款</button>':'<button class="btn s p" data-lock="1">鎖定 12 月</button>'}</div></div>
-  ${S.rates?`<div class="rates">${[['王教練','私教分潤','1–15 堂 35%・16–24 堂 40%・25 堂以上 45%（整月適用）','團課：每堂固定 $1,200'],['林教練','私教分潤','同上級距','團課：每堂 $350＋每人 $60'],['陳教練','外部租場','場地費每堂 $300','自己收學員費用']].map(([n,t,a,b])=>`<div class="card"><b>${n}</b> <span class="pill">${t}</span><div class="s13" style="margin-top:6px">${a}</div><div class="s13 mute">${b}</div><button class="link s13" style="min-height:32px" data-toast="示範版：修改${n}的費率">修改</button></div>`).join('')}</div>`:''}
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px"><span class="s13 mute">${S.locked?'12 月已鎖定，金額不再變動。完成付款後請標記已付款。':'教練可在 app 查看並確認結算單，全數確認後即可鎖定本月。'}</span>${S.locked?'<button class="btn s done" data-toast="示範版：標記已付款，會記一筆支出到收支紀錄">標記已付款</button>':'<button class="btn s p" data-lock="1">鎖定 12 月</button>'}</div></div>
+  ${S.rates?`<div class="rates">${[['王教練','私教分潤','1–15 堂 35%・16–24 堂 40%・25 堂以上 45%（整月適用）','團課：每堂固定 $1,200'],['林教練','私教分潤','級距同王教練','團課：每堂 $350＋每人 $60'],['陳教練','外部租場','場地費每堂 $300','學員費用自收']].map(([n,t,a,b])=>`<div class="card"><b>${n}</b> <span class="pill">${t}</span><div class="s13" style="margin-top:6px">${a}</div><div class="s13 mute">${b}</div><button class="link s13" style="min-height:32px" data-toast="示範版：修改${n}的費率">修改</button></div>`).join('')}</div>`:''}
   <div class="kpi" style="${ph?'':'grid-template-columns:repeat(3,minmax(0,1fr))'}"><div class="card"><div class="lab">應付教練合計</div><div class="big">$37,500</div></div><div class="card"><div class="lab">應收場地費</div><div class="big">$6,000</div></div>${ph?'':'<div class="card"><div class="lab">占本月營收</div><div class="big">52.6%</div><div class="sm">教練薪資 ÷ 營收</div></div>'}</div>
   ${C.map(c=>`<button class="mcard" data-coach="${c.id}" style="padding:14px 16px"><b style="font-size:17px">${c.name}</b><b style="font-size:18px;color:${c.neg?'#b91c1c':'#17130f'}">${c.amt}</b><span class="s13 mute">${c.sum}</span>${chip(c.state,c.k)}</button>`).join('')}
   </div>`}
 
 function fin(ph){
   const bv=[52,58,61,66,69,71.3],ms=['7月','8月','9月','10月','11月','12月'];
-  const led=[...(S.confirmed?[['12/27','私教 6 堂','陳柏宇','轉帳','+$10,200',1]]:[]),['12/24','團課 3 個月無限','李建宏','轉帳','+$12,000',1],['12/22','團課 10 堂（續約）','吳佩珊','現金','+$5,000',1],['12/20','私教 12 堂','黃志豪','轉帳','+$19,200',1],['12/18','退款：團課 5 堂未上','王曉明','轉帳','−$2,400',0],['12/15','場地費 12/1–12/15','陳教練','轉帳','+$3,000',1],['12/05','11 月教練薪資','王教練・林教練','轉帳','−$35,880',0]];
+  const led=[...(S.confirmed?[['12/27','私教 6 堂','陳柏宇','轉帳','+$10,200',1]]:[]),['12/24','團課 3 個月方案','李建宏','轉帳','+$12,000',1],['12/22','團課 10 堂（續約）','吳佩珊','現金','+$5,000',1],['12/20','私教 12 堂','黃志豪','轉帳','+$19,200',1],['12/18','退款：團課 5 堂未使用','王曉明','轉帳','−$2,400',0],['12/15','場地費 12/1–12/15','陳教練','轉帳','+$3,000',1],['12/05','11 月教練薪資','王教練・林教練','轉帳','−$35,880',0]];
   return `<div class="wrap">
-  <div class="head"><h1>財務</h1><div class="qa" style="${ph?'grid-template-columns:repeat(2,minmax(0,1fr))':''}"><button class="btn" data-toast="示範版：會打開記一筆收支（房租、器材、水電…）">＋ 記一筆</button><button class="btn" data-toast="已匯出 12 月收支 Excel（示範）">匯出 Excel 給會計</button></div></div>
-  ${S.confirmed?'':`<div class="card" style="border-color:#fed7aa;background:#fffaf5"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><b>1 筆轉帳待確認</b><div class="s13 mute">12/27 陳柏宇・私教 6 堂 $10,200・帳號後五碼 48213</div></div><button class="btn s p" data-confirm="1">確認收到</button></div></div>`}
+  <div class="head"><h1>財務</h1><div class="qa" style="${ph?'grid-template-columns:repeat(2,minmax(0,1fr))':''}"><button class="btn" data-toast="示範版：將開啟記一筆收支（房租、器材、水電…）">＋ 記一筆</button><button class="btn" data-toast="已匯出 12 月收支 Excel（示範）">匯出 Excel（會計用）</button></div></div>
+  ${S.confirmed?'':`<div class="card" style="border-color:#fed7aa;background:#fffaf5"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><b>1 筆轉帳待確認</b><div class="s13 mute">12/27 陳柏宇・私教 6 堂 $10,200・帳號後五碼 48213</div></div><button class="btn s p" data-confirm="1">確認入帳</button></div></div>`}
   <div class="kpi">
    <div class="card"><div class="lab">本月實收</div><div class="big">$${S.confirmed?'96,600':'86,400'}</div><div class="sm">現金 21,600・轉帳 ${S.confirmed?'75,000':'64,800'}</div></div>
-   <div class="card"><div class="lab">本月營收（已上課）</div><div class="big">$71,250</div><div class="sm up">比上月 +3.3%</div></div>
+   <div class="card"><div class="lab">本月營收（已上課）</div><div class="big">$71,250</div><div class="sm up">較上月 +3.3%</div></div>
    <div class="card"><div class="lab">本月淨利</div><div class="big up">$39,750</div><div class="sm">淨利率 56%</div></div>
    <div class="card"><div class="lab">每位會員平均</div><div class="big">$1,549</div><div class="sm">營收 ÷ 46 位有效會員</div></div>
   </div>
   <div class="two">
    <div class="card"><div class="mute" style="font-size:14px">12 月損益</div>
-    <div class="pl"><span>營收（會員這個月上掉的課）</span><b>$71,250</b><span>場地費收入（外部教練租場）</span><b>+ $6,000</b><span>教練薪資</span><b>− $37,500</b>
+    <div class="pl"><span>營收（本月已上課堂數）</span><b>$71,250</b><span>場地費收入（外部教練租借）</span><b>+ $6,000</b><span>教練薪資</span><b>− $37,500</b>
     <span style="border-top:1px solid #e7e1da;padding-top:6px;font-weight:700">本月淨利</span><b style="border-top:1px solid #e7e1da;padding-top:6px;font-size:20px;color:#047857">$39,750</b></div>
-    <div class="note" style="margin-top:10px">實收和營收不一樣：會員先付的錢先算「預收款」，上一堂才算一堂的營收。這樣賣很多方案的月份，不會看起來賺很多、之後卻要還很多課。房租、水電記進去後也會一起算。</div></div>
+    <div class="note" style="margin-top:10px">實收與營收不同：會員預付的款項先列為「預收款」，每上一堂課才認列該堂營收，方案銷售量大的月份因此不會虛增獲利。房租、水電等支出記錄後將一併計入。</div></div>
    <div class="card"><div class="mute" style="font-size:14px;margin-bottom:8px">近 6 個月營收</div>
     <div class="bars">${bv.map((v,i)=>`<div class="bar"><span style="font-size:12px;color:#3f3833">$${v}k</span><b style="height:${Math.round(v/75*100)}%;background:${i===5?'#ea580c':'#f5c9a8'}"></b><span class="sm">${ms[i]}</span></div>`).join('')}</div>
     <div class="s13 mute" style="margin-top:8px">預收款 $158,900：私教 $112,400・團課 $46,500</div></div>
   </div>
-  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px"><h2>收支紀錄</h2><span class="s13 mute">每筆都留紀錄，不能改，只能沖銷</span></div>
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px"><h2>收支紀錄</h2><span class="s13 mute">每筆紀錄皆保留，不可修改，僅能沖銷</span></div>
    ${led.map(([d,it,w,h,a,p])=>`<div class="row" style="grid-template-columns:46px minmax(0,1fr) auto"><span class="s13 mute">${d}</span><span style="min-width:0"><span style="display:block">${it}</span><span class="s13 mute">${w}・${h}</span></span><b style="color:${p?'#047857':'#b91c1c'}">${a}</b></div>`).join('')}</div>
   </div>`}
 
@@ -316,44 +316,44 @@ function memDrawer(){const m=M.find(x=>x.id===S.mem);if(!m)return'';const st=stO
   ${dTop(m.name,`${m.phone}・加入 ${m.since}`)}
   <div style="display:flex;gap:6px;flex-wrap:wrap">${chip(...SL[st])}<span class="pill">${m.tag}</span></div>
   ${m.why&&!held?`<div class="note" style="background:#fef2f2;color:#991b1b">${m.why}</div>`:''}
-  ${st==='hold'?`<div class="note" style="background:#f5f3ff;color:#5b21b6">${held?'12/25–1/23 停卡，到期日已自動延後 30 天，時間到自動恢復':m.hold}</div>`:''}
+  ${st==='hold'?`<div class="note" style="background:#f5f3ff;color:#5b21b6">${held?'12/25–1/23 停卡，到期日已自動延後 30 天，期滿自動恢復':m.hold}</div>`:''}
   <div class="blk"><div style="display:flex;justify-content:space-between;gap:8px"><b>${m.plan}</b><span class="mute" style="font-size:14px;white-space:nowrap">到期 ${held?'延後 30 天':m.exp}</span></div><div class="prog"><i style="width:${m.pct}%"></i></div><div class="s13 mute">${m.usage}</div>
-   <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn s p" data-toast="示範版：會打開續約表單，帶入上次的方案">續約</button>${st==='hold'?`<button class="btn s" data-unhold="${m.id}">結束停卡</button>`:`<button class="btn s" data-hold="${m.id}">停卡</button>`}<button class="btn s" data-toast="示範版：把剩餘堂數轉給其他人">轉讓</button></div></div>
+   <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn s p" data-toast="示範版：將開啟續約表單，帶入上次的方案">續約</button>${st==='hold'?`<button class="btn s" data-unhold="${m.id}">結束停卡</button>`:`<button class="btn s" data-hold="${m.id}">停卡</button>`}<button class="btn s" data-toast="示範版：將剩餘堂數轉讓給他人">轉讓</button></div></div>
   <div><div style="display:flex;justify-content:space-between;align-items:baseline"><b>近 8 週出席</b><span class="s13 mute">每週次數</span></div><div style="margin-top:6px">${spark(m.wk)}</div></div>
   <div><b>最近出席</b>${m.att.map(([d,c,h])=>`<div class="li"><span>${d}・${c}</span><span class="mute">${h}</span></div>`).join('')}</div>
   <div><div style="display:flex;justify-content:space-between;align-items:center"><b>聯絡紀錄</b><button class="link s13" data-toast="示範版：新增一筆聯絡紀錄">＋ 新增</button></div>
-   ${m.notes.length?`<div class="tl" style="margin-top:6px">${m.notes.map(([d,w,t])=>`<div><span class="s12 mute">${d}・${w}</span><div>${t}</div></div>`).join('')}</div>`:'<div class="s13 mute">還沒有紀錄</div>'}</div>
+   ${m.notes.length?`<div class="tl" style="margin-top:6px">${m.notes.map(([d,w,t])=>`<div><span class="s12 mute">${d}・${w}</span><div>${t}</div></div>`).join('')}</div>`:'<div class="s13 mute">尚無紀錄</div>'}</div>
   <div><b>消費紀錄</b>${m.buys.map(([d,i,a])=>`<div class="li"><span>${d}・${i}</span><b>${a}</b></div>`).join('')}</div>
-  ${foot(fb('複製 LINE 訊息',`data-copy="${m.id}"`),fb('賣新方案','data-toast="示範版：會打開賣方案表單"',1))}
+  ${foot(fb('複製 LINE 訊息',`data-copy="${m.id}"`),fb('賣新方案','data-toast="示範版：將開啟賣方案表單"',1))}
   </div></div>`}
 function coachDrawer(){const c=C.find(x=>x.id===S.coach);if(!c)return'';
   return `<div class="ov" data-close="1"><div class="drawer" role="dialog" aria-label="薪資結算單">
   ${dTop(c.name+'・12 月結算單',c.type)}
   ${c.blocks.map(([t,ls,sub])=>`<div class="blk"><b>${t}</b>${ls.map(([l,r])=>`<div class="li"><span>${l}</span><span style="white-space:nowrap">${r}</span></div>`).join('')}<div style="display:flex;justify-content:space-between;padding-top:6px;font-weight:700"><span>小計</span><span>${sub}</span></div></div>`).join('')}
   <div style="display:flex;justify-content:space-between;align-items:center;border-top:2px solid #17130f;padding-top:10px"><b style="font-size:16px">${c.total}</b><b style="font-size:22px;color:${c.neg?'#b91c1c':'#17130f'}">${c.amt}</b></div>
-  <div class="note">${c.state==='已確認'?'教練已在 12/24 確認這張結算單。':'教練還沒確認。他在自己的 app 打開就能看到每一堂的明細。'}</div>
-  ${foot(fb('匯出 PDF','data-toast="示範版：會下載 PDF 結算單"'),fb('提醒教練確認',`data-toast="已提醒${c.name}確認結算單"`,1))}
+  <div class="note">${c.state==='已確認'?'教練已在 12/24 確認這張結算單。':'教練尚未確認。教練可在 app 查看每堂課的明細。'}</div>
+  ${foot(fb('匯出 PDF','data-toast="示範版：將下載 PDF 結算單"'),fb('提醒教練確認',`data-toast="已提醒${c.name}確認結算單"`,1))}
   </div></div>`}
 function clsDrawer(){if(!S.cls)return'';const[di,t,dt]=S.cls.split('-'),d=W[+di],date=dt?+dt:d[1],x=dayCls(date).find(c=>c[0]===t);if(!x)return'';const[,ti,co,k,b,c,wl]=x,pt=k==='pt';
   const names=['陳大明','吳佩珊','李建宏','何美玲','蘇俊傑','楊雅雯','謝宗翰','郭家瑜','王曉明','林佳穎','曾子豪','鄭家豪'];
   const today=date===25,past=date<25;
-  const roster=pt?(b?[[ti.split('・')[1],past||t==='09:00'?'已完成':'已預約']]:[]):names.slice(0,b).map((n,i)=>[n,past?(i===b-1&&b>5?'未到':'已簽到'):today&&t==='12:00'?(i<4?'已簽到':'還沒到'):'已預約']);
-  const tone={已簽到:'ok',已完成:'ok',未到:'bad',還沒到:'warn',已預約:'mute'};
+  const roster=pt?(b?[[ti.split('・')[1],past||t==='09:00'?'已完成':'已預約']]:[]):names.slice(0,b).map((n,i)=>[n,past?(i===b-1&&b>5?'未到':'已簽到'):today&&t==='12:00'?(i<4?'已簽到':'未簽到'):'已預約']);
+  const tone={已簽到:'ok',已完成:'ok',未到:'bad',未簽到:'warn',已預約:'mute'};
   return `<div class="ov" data-close="1"><div class="drawer" role="dialog" aria-label="課程名單">
   ${dTop(ti,`12/${date}（${d[0]}）${t}・${co}`)}
-  ${pt?'':`<div class="blk"><div style="display:flex;justify-content:space-between"><b>${b} / ${c} 人</b><span class="s13 mute">${wl?`候補 ${wl} 人`:`還有 ${c-b} 個空位`}</span></div><div class="prog"><i style="width:${Math.round(b/c*100)}%;background:${fillColor(b,c)}"></i></div><div class="s13 mute">${b>=c?'額滿。有人取消時，候補第一位會自動補上並收到通知。':'會員可以在 app 直接預約。'}</div></div>`}
-  <div><b>名單</b>${roster.length?roster.map(([n,s])=>`<div class="li"><span>${n}</span>${chip(s,tone[s])}</div>`).join(''):'<div class="s13 mute">這個時段還沒人預約</div>'}${wl?['羅思涵','簡志明'].slice(0,wl).map((n,i)=>`<div class="li"><span>${n}</span>${chip('候補 '+(i+1),'info')}</div>`).join(''):''}</div>
-  ${foot(fb('手動補簽','data-toast="示範版：選會員就能補簽"'),fb('通知這堂課的人','data-toast="示範版：傳通知給這堂課的所有人"',1))}
+  ${pt?'':`<div class="blk"><div style="display:flex;justify-content:space-between"><b>${b} / ${c} 人</b><span class="s13 mute">${wl?`候補 ${wl} 人`:`尚餘 ${c-b} 個名額`}</span></div><div class="prog"><i style="width:${Math.round(b/c*100)}%;background:${fillColor(b,c)}"></i></div><div class="s13 mute">${b>=c?'已額滿。有人取消時，候補第一位將自動遞補並收到通知。':'會員可直接在 app 預約。'}</div></div>`}
+  <div><b>名單</b>${roster.length?roster.map(([n,s])=>`<div class="li"><span>${n}</span>${chip(s,tone[s])}</div>`).join(''):'<div class="s13 mute">此時段尚無預約</div>'}${wl?['羅思涵','簡志明'].slice(0,wl).map((n,i)=>`<div class="li"><span>${n}</span>${chip('候補 '+(i+1),'info')}</div>`).join(''):''}</div>
+  ${foot(fb('手動補簽','data-toast="示範版：選擇會員即可補簽"'),fb('通知本堂學員','data-toast="示範版：通知本堂課所有學員"',1))}
   </div></div>`}
 function qrDrawer(){if(!S.qr)return'';
-  const ck=[['08:52','林小美','私教・王教練','教練按完成時才扣','掃碼'],['11:48','吳佩珊','TRX 團課','已扣 1 堂，剩 1 堂','掃碼'],['11:50','陳大明','TRX 團課','無限方案，不扣堂','掃碼'],['11:55','李建宏','TRX 團課','無限方案，不扣堂','掃碼'],['11:58','鄭家豪','TRX 團課','已扣 1 堂，剩 6 堂','補簽']];
+  const ck=[['08:52','林小美','私教・王教練','教練完成課程後扣堂','掃碼'],['11:48','吳佩珊','TRX 團課','已扣 1 堂，剩 1 堂','掃碼'],['11:50','陳大明','TRX 團課','不限堂數方案，不扣堂','掃碼'],['11:55','李建宏','TRX 團課','不限堂數方案，不扣堂','掃碼'],['11:58','鄭家豪','TRX 團課','已扣 1 堂，剩 6 堂','補簽']];
   return `<div class="ov" data-close="1"><div class="drawer" role="dialog" aria-label="簽到 QR code">
   ${dTop('簽到 QR code','阡然訓練室')}
   <div class="qr" role="img" aria-label="場館簽到 QR code（示範圖）">${QR}</div>
-  <div class="s13 mute" style="text-align:center">印出來貼在門口。會員用 app 掃描就會簽到；有預約的課自動扣堂，沒預約會先問要上哪一堂。</div>
-  <div style="display:flex;gap:8px;justify-content:center"><button class="btn" data-toast="示範版：會打開列印畫面">列印</button><button class="btn" data-toast="示範版：會下載 QR code 圖片">下載圖片</button></div>
-  <div><b>今天已簽到 ${ck.length} 人</b>${ck.map(([t,n,c,d,h])=>`<div class="li"><span><span class="mute">${t}</span> ${n}<span class="s12 mute" style="display:block">${c}・${d}</span></span><span class="pill" style="align-self:center">${h}</span></div>`).join('')}</div>
-  <div class="note">扣堂規則：團課掃碼就扣堂；私教課由教練按「完成上課」才扣，掃碼只記出席，不會重複扣。</div>
+  <div class="s13 mute" style="text-align:center">請列印後張貼於入口。會員以 app 掃描即可簽到；已預約的課程自動扣堂，未預約者將先選擇課程。</div>
+  <div style="display:flex;gap:8px;justify-content:center"><button class="btn" data-toast="示範版：將開啟列印畫面">列印</button><button class="btn" data-toast="示範版：將下載 QR code 圖片">下載圖片</button></div>
+  <div><b>今日已簽到 ${ck.length} 人</b>${ck.map(([t,n,c,d,h])=>`<div class="li"><span><span class="mute">${t}</span> ${n}<span class="s12 mute" style="display:block">${c}・${d}</span></span><span class="pill" style="align-self:center">${h}</span></div>`).join('')}</div>
+  <div class="note">扣堂規則：團課於掃碼時扣堂；私教課於教練按下「完成上課」時扣堂，掃碼僅記錄出席，不會重複扣堂。</div>
   </div></div>`}
 
 function render(){
@@ -364,7 +364,7 @@ function render(){
   const keep=app.querySelector('main')?.scrollTop||0,focusQ=document.activeElement?.id==='q';
   app.className='app'+(ph?' phone':'');
   app.innerHTML=(ph?'':`<nav class="side" aria-label="主選單"><div style="padding:4px 10px 18px"><b style="font-size:18px">阡然訓練室</b><div class="s13 mute">場館管理</div><span class="demo">示範版 使用模擬資料</span></div>${nav}<button class="nb" data-qr="1">${ic('qr')}<span>簽到 QR</span></button><div class="s13 mute" style="margin-top:auto;padding:10px">Jeff・方案：工作室版</div></nav>`)
-    +`<main>${ph?'<div class="demo-bar">示範版 使用模擬資料，按鈕不會真的送出</div>':''}${page}</main>`+(ph?`<nav class="tabs" aria-label="主選單">${nav}</nav>`:'')
+    +`<main>${ph?'<div class="demo-bar">示範版 使用模擬資料，操作不會實際送出</div>':''}${page}</main>`+(ph?`<nav class="tabs" aria-label="主選單">${nav}</nav>`:'')
     +memDrawer()+coachDrawer()+clsDrawer()+qrDrawer()+(S.toast?`<div class="toast" role="status">${S.toast}</div>`:'');
   const mn=app.querySelector('main');if(mn)mn.scrollTop=S._new?0:keep;S._new=false;
   if(focusQ){const q=document.getElementById('q');q.focus();q.setSelectionRange(q.value.length,q.value.length)}
@@ -386,12 +386,12 @@ document.addEventListener('click',e=>{
   if(d.coach)return set({...closeAll,coach:d.coach});
   if(d.cls)return set({...closeAll,cls:d.cls});
   if(d.qr)return set({...closeAll,qr:true});
-  if(d.copy){const m=M.find(x=>x.id===+d.copy);return flash(`已複製給${m.name}的訊息，貼到 LINE 就能傳`)}
-  if(d.contact){S.contacted[d.contact]=1;return flash('已標記聯絡，這週不會再提醒')}
+  if(d.copy){const m=M.find(x=>x.id===+d.copy);return flash(`已複製給${m.name}的訊息，可貼至 LINE 傳送`)}
+  if(d.contact){S.contacted[d.contact]=1;return flash('已標記聯絡，本週不再提醒')}
   if(d.lock){S.locked=true;return flash('12 月薪資已鎖定')}
   if(d.rates)return set({rates:!S.rates});
-  if(d.confirm){S.confirmed=true;return flash('已確認收到 $10,200，記進收支紀錄')}
-  if(d.hold){S.held[d.hold]=1;return flash('已停卡 30 天，到期日自動延後，時間到自動恢復')}
+  if(d.confirm){S.confirmed=true;return flash('已確認入帳 $10,200，並記入收支紀錄')}
+  if(d.hold){S.held[d.hold]=1;return flash('已停卡 30 天，到期日自動延後，期滿自動恢復')}
   if(d.unhold){const id=+d.unhold;if(S.held[id])delete S.held[id];else{const m=M.find(x=>x.id===id);m.st='ok';m.left='不限堂數';m.usage='已恢復，到期日延後 30 天';m.exp='3/22'}return flash('已結束停卡')}
   if(d.toast)return flash(d.toast);
 });
