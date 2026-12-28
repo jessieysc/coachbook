@@ -190,7 +190,7 @@ function home(ph){
   const R=risky(),todo=R.filter(m=>!S.contacted[m.id]).length,today=W[4][2];
   return `<div class="wrap">
   <div class="head"><div><div class="mute" style="font-size:14px">12 月 25 日（五）</div><h1>早安，Jeff</h1></div>
-   <div class="qa"><button class="btn p" data-toast="示範版：將開啟賣方案表單（選會員、方案、收款方式）">＋ 賣方案</button><button class="btn" data-toast="示範版：將開啟新增會員表單">新增會員</button><button class="btn" data-toast="示範版：將開啟記一筆收支">記一筆收支</button><button class="btn" data-qr="1">簽到 QR</button></div></div>
+   <div class="qa"><button class="btn p" data-toast="示範版：將開啟購課表單（選擇會員、方案與付款方式）">＋ 新增購課</button><button class="btn" data-toast="示範版：將開啟新增會員表單">新增會員</button><button class="btn" data-toast="示範版：將開啟記一筆收支">記一筆收支</button><button class="btn" data-qr="1">簽到 QR</button></div></div>
   <div class="kpi">
    <div class="card"><div class="lab">有效會員</div><div class="big">46 人</div><div class="sm"><span class="up">本月 +4 新會員</span>・<span class="down">流失 1</span></div></div>
    <div class="card"><div class="lab">本月營收（已上課）</div><div class="big">$71,250</div><div class="sm up">較上月 +3.3%</div></div>
@@ -259,7 +259,7 @@ function members(ph){
   if(leadsView)return `<div class="wrap">
    <div class="head"><h1>會員</h1><button class="btn p" data-toast="示範版：將開啟新增潛在客戶（姓名、來源、有興趣的課程）">＋ 新增潛在客戶</button></div>${seg}
    <div class="note">記錄來自 LINE、IG 等管道的詢問，追蹤至預約體驗與成交。逾 5 天未聯絡將以紅色標示。</div>
-   <div class="kan">${L.map(([t,ls],ci)=>`<div class="col"><h3><span>${t}</span><span class="mute">${ls.length}</span></h3>${ls.map(([n,src,txt,ago])=>`<div class="lead"><b>${n}</b><span class="src">${src}</span><div class="s13" style="margin-top:4px">${txt}</div>${ago?`<div class="s12 ${/未聯絡/.test(ago)?'stale':'mute'}" style="margin-top:2px">${ago}</div>`:''}${ci<3?`<div style="display:flex;gap:6px;margin-top:8px"><button class="btn s" style="flex:1" data-toast="已複製給${n}的訊息，可貼至 LINE 傳送">複製訊息</button><button class="btn s soft" style="flex:1" data-toast="示範版：${['預約體驗課','記錄體驗結果','轉為正式會員並銷售方案'][ci]}">${['預約體驗','體驗完成','成交'][ci]}</button></div>`:''}</div>`).join('')}</div>`).join('')}</div></div>`;
+   <div class="kan">${L.map(([t,ls],ci)=>`<div class="col"><h3><span>${t}</span><span class="mute">${ls.length}</span></h3>${ls.map(([n,src,txt,ago])=>`<div class="lead"><b>${n}</b><span class="src">${src}</span><div class="s13" style="margin-top:4px">${txt}</div>${ago?`<div class="s12 ${/未聯絡/.test(ago)?'stale':'mute'}" style="margin-top:2px">${ago}</div>`:''}${ci<3?`<div style="display:flex;gap:6px;margin-top:8px"><button class="btn s" style="flex:1" data-toast="已複製給${n}的訊息，可貼至 LINE 傳送">複製訊息</button><button class="btn s soft" style="flex:1" data-toast="示範版：${['預約體驗課','記錄體驗結果','轉為正式會員並新增購課'][ci]}">${['預約體驗','體驗完成','成交'][ci]}</button></div>`:''}</div>`).join('')}</div>`).join('')}</div></div>`;
   const list=M.filter(m=>(S.filter==='all'||stOf(m)===S.filter||(S.filter==='exp'&&stOf(m)==='low'))&&(!S.q||m.name.includes(S.q)||m.phone.includes(S.q)));
   const fs=[['all','全部',M.length],['risk','流失風險',cnt('risk')],['exp','快到期',cnt('exp')+cnt('low')],['hold','停卡中',cnt('hold')],['used','已用完',cnt('used')]];
   const st=m=>chip(...SL[stOf(m)]);
@@ -299,7 +299,7 @@ function fin(ph){
    <div class="card"><div class="mute" style="font-size:14px">12 月損益</div>
     <div class="pl"><span>營收（本月已上課堂數）</span><b>$71,250</b><span>場地費收入（外部教練租借）</span><b>+ $6,000</b><span>教練薪資</span><b>− $37,500</b>
     <span style="border-top:1px solid #e7e1da;padding-top:6px;font-weight:700">本月淨利</span><b style="border-top:1px solid #e7e1da;padding-top:6px;font-size:20px;color:#047857">$39,750</b></div>
-    <div class="note" style="margin-top:10px">實收與營收不同：會員預付的款項先列為「預收款」，每上一堂課才認列該堂營收，方案銷售量大的月份因此不會虛增獲利。房租、水電等支出記錄後將一併計入。</div></div>
+    <div class="note" style="margin-top:10px">實收與營收不同：會員預付的款項先列為「預收款」，每上一堂課才認列該堂營收，購課金額較高的月份因此不會虛增獲利。房租、水電等支出記錄後將一併計入。</div></div>
    <div class="card"><div class="mute" style="font-size:14px;margin-bottom:8px">近 6 個月營收</div>
     <div class="bars">${bv.map((v,i)=>`<div class="bar"><span style="font-size:12px;color:#3f3833">$${v}k</span><b style="height:${Math.round(v/75*100)}%;background:${i===5?'#ea580c':'#f5c9a8'}"></b><span class="sm">${ms[i]}</span></div>`).join('')}</div>
     <div class="s13 mute" style="margin-top:8px">預收款 $158,900：私教 $112,400・團課 $46,500</div></div>
@@ -324,7 +324,7 @@ function memDrawer(){const m=M.find(x=>x.id===S.mem);if(!m)return'';const st=stO
   <div><div style="display:flex;justify-content:space-between;align-items:center"><b>聯絡紀錄</b><button class="link s13" data-toast="示範版：新增一筆聯絡紀錄">＋ 新增</button></div>
    ${m.notes.length?`<div class="tl" style="margin-top:6px">${m.notes.map(([d,w,t])=>`<div><span class="s12 mute">${d}・${w}</span><div>${t}</div></div>`).join('')}</div>`:'<div class="s13 mute">尚無紀錄</div>'}</div>
   <div><b>消費紀錄</b>${m.buys.map(([d,i,a])=>`<div class="li"><span>${d}・${i}</span><b>${a}</b></div>`).join('')}</div>
-  ${foot(fb('複製 LINE 訊息',`data-copy="${m.id}"`),fb('賣新方案','data-toast="示範版：將開啟賣方案表單"',1))}
+  ${foot(fb('複製 LINE 訊息',`data-copy="${m.id}"`),fb('新增購課','data-toast="示範版：將開啟購課表單"',1))}
   </div></div>`}
 function coachDrawer(){const c=C.find(x=>x.id===S.coach);if(!c)return'';
   return `<div class="ov" data-close="1"><div class="drawer" role="dialog" aria-label="薪資結算單">
