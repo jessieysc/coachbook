@@ -140,7 +140,7 @@ const I={
  fin:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
  qr:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>'};
 const ic=(k,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
-const SL={ok:['正常','ok'],exp:['快到期','warn'],low:['剩不多','warn'],risk:['流失風險','bad'],hold:['停卡中','hold'],used:['已用完','mute']};
+const SL={ok:['正常','ok'],exp:['快到期','warn'],low:['堂數快用完','warn'],risk:['流失風險','bad'],hold:['停卡中','hold'],used:['已用完','mute']};
 const M=[
  {id:1,name:'林小美',phone:'0912-xxx-301',since:'2026/03',plan:'私教 10 堂・王教練',left:'剩 2 堂',exp:'1/10',st:'low',tag:'減脂',pct:80,usage:'已上 8 堂、剩 2 堂',wk:[2,2,2,1,2,2,1,2],att:[['12/23','私教・王教練','教練完成'],['12/18','私教・王教練','教練完成'],['12/11','私教・王教練','教練完成']],buys:[['3/02','私教 10 堂','$16,800'],['8/15','私教 10 堂','$16,800']],notes:[['12/20','王教練','想續約，但希望改成每週 1 次']]},
  {id:2,name:'陳大明',phone:'0933-xxx-118',since:'2026/09',plan:'團課 3 個月無限',left:'不限堂數',exp:'12/31',st:'exp',tag:'團課',pct:93,usage:'3 個月方案，還有 3 天到期',wk:[3,3,2,3,3,2,3,3],att:[['12/24','核心訓練','掃碼'],['12/22','TRX','掃碼'],['12/19','核心訓練','掃碼']],buys:[['9/30','團課 3 個月無限','$12,000']],notes:[]},
@@ -203,7 +203,7 @@ function home(ph){
     <div class="s13 mute" style="margin:2px 0 4px">系統依出席變化和剩餘堂數，找出可能不再來的人。建議每週看兩次。</div>
     ${R.map(m=>{const c=S.contacted[m.id];return `<div class="risk"><div style="min-width:0"><span class="lvl ${m.lv}">${m.lv==='h'?'高風險':'中風險'}</span><button class="link" style="min-height:0;color:#17130f" data-mem="${m.id}">${m.name}</button><div class="s13 mute">${m.why}・${m.plan}</div></div>
       <div style="display:flex;gap:6px">${c?`<span class="btn s done" style="display:inline-flex;align-items:center">已聯絡 12/25</span>`:`<button class="btn s" data-copy="${m.id}">複製關心訊息</button><button class="btn s soft" data-contact="${m.id}">標記已聯絡</button>`}</div></div>`}).join('')}
-    <div class="risk" style="grid-template-columns:1fr auto"><span><span class="lvl m" style="background:#fff7ed">續約</span>${cnt('exp')} 位快到期・${cnt('low')} 位剩不到 2 堂</span><button class="link" data-todo="exp">看名單 ›</button></div>
+    <div class="risk" style="grid-template-columns:1fr auto"><span><span class="lvl m" style="background:#fff7ed">續約</span>${cnt('exp')} 位快到期・${cnt('low')} 位堂數快用完（剩 2 堂以下）</span><button class="link" data-todo="exp">看名單 ›</button></div>
    </section>
    <div style="display:flex;flex-direction:column;gap:${ph?12:16}px">
     <section class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2>今日課程</h2><button class="link" data-go="sch">看課表 ›</button></div>
@@ -261,7 +261,7 @@ function members(ph){
    <div class="note">從 LINE、IG 來詢問的人先記在這裡，一路追到約體驗、成交。超過 5 天沒聯絡會標紅色。</div>
    <div class="kan">${L.map(([t,ls],ci)=>`<div class="col"><h3><span>${t}</span><span class="mute">${ls.length}</span></h3>${ls.map(([n,src,txt,ago])=>`<div class="lead"><b>${n}</b><span class="src">${src}</span><div class="s13" style="margin-top:4px">${txt}</div>${ago?`<div class="s12 ${/沒聯絡/.test(ago)?'stale':'mute'}" style="margin-top:2px">${ago}</div>`:''}${ci<3?`<div style="display:flex;gap:6px;margin-top:8px"><button class="btn s" style="flex:1" data-toast="已複製給${n}的訊息，貼到 LINE 就能傳">複製訊息</button><button class="btn s soft" style="flex:1" data-toast="示範版：${['約體驗課','記錄體驗結果','轉成正式會員並賣方案'][ci]}">${['約體驗','體驗完成','成交'][ci]}</button></div>`:''}</div>`).join('')}</div>`).join('')}</div></div>`;
   const list=M.filter(m=>(S.filter==='all'||stOf(m)===S.filter)&&(!S.q||m.name.includes(S.q)||m.phone.includes(S.q)));
-  const fs=[['all','全部',M.length],['risk','流失風險',cnt('risk')],['exp','快到期',cnt('exp')],['low','剩不多',cnt('low')],['hold','停卡中',cnt('hold')],['used','已用完',cnt('used')]];
+  const fs=[['all','全部',M.length],['risk','流失風險',cnt('risk')],['exp','快到期',cnt('exp')],['low','堂數快用完',cnt('low')],['hold','停卡中',cnt('hold')],['used','已用完',cnt('used')]];
   const st=m=>chip(...SL[stOf(m)]);
   const rows=!list.length?`<div class="card mute" style="text-align:center;padding:24px">沒有符合的會員</div>`
    :ph?`<div style="display:flex;flex-direction:column;gap:8px">${list.map(m=>`<button class="mcard" data-mem="${m.id}"><b>${m.name}</b>${st(m)}<span class="s13 mute">${m.plan}・${m.left}</span><span class="s13 mute">到期 ${m.exp}</span></button>`).join('')}</div>`
