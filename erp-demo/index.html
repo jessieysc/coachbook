@@ -131,7 +131,7 @@ h1{margin:0;font-size:24px}h2{margin:0;font-size:17px}h3{margin:0;font-size:15px
 <div id="app" class="app"></div>
 <script>
 /* 阡然訓練室・場館管理系統（示範版）：所有資料皆為模擬資料，不會儲存 */
-const S={tab:'home',view:'members',filter:'all',q:'',mem:null,coach:null,cls:null,qr:false,toast:'',day:4,sv:'week',mday:25,contacted:{},confirmed:false,locked:false,rates:false,held:{}};
+const S={tab:'home',view:'members',filter:'all',q:'',mem:null,coach:null,cls:null,qr:false,toast:'',day:5,sv:'week',mday:25,contacted:{},confirmed:false,locked:false,rates:false,held:{}};
 const I={
  home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -166,13 +166,13 @@ const C=[
           ['團課 4 堂（依人數）',[['12/03 核心・10 人','$950'],['12/10 核心・8 人','$830'],['12/17 核心・7 人','$770'],['12/24 核心・9 人','$890']],'$3,440']]},
  {id:'c',name:'陳教練',type:'外部教練租借場地・學員費用自收',amt:'−$6,000',sum:'自有學員 20 堂・場地費每堂 $300',state:'待確認',k:'warn',total:'教練應付場館',neg:true,
   blocks:[['場地使用 20 堂',[['12/01–12/15','10 堂 × $300'],['12/16–12/31','10 堂 × $300']],'$6,000']]}];
-const W=[['一',21,[['12:00','TRX 團課','王教練','w',7,8],['19:00','核心訓練','林教練','l',9,10]]],
+const W=[['日',20,[]],
+ ['一',21,[['12:00','TRX 團課','王教練','w',7,8],['19:00','核心訓練','林教練','l',9,10]]],
  ['二',22,[['09:00','私教・林小美','王教練','pt',1,1],['19:30','伸展放鬆','林教練','l',5,10]]],
  ['三',23,[['12:00','TRX 團課','王教練','w',8,8,2],['19:00','核心訓練','林教練','l',7,10]]],
  ['四',24,[['19:00','私教・黃志豪','林教練','pt',1,1],['20:00','私教・許凱文','王教練','pt',0,1]]],
  ['五',25,[['09:00','私教・林小美','王教練','pt',1,1],['12:00','TRX 團課','王教練','w',6,8],['19:00','核心訓練','林教練','l',8,10],['20:00','私教・黃志豪','林教練','pt',1,1]]],
- ['六',26,[['10:00','戶外跑步課','王教練','w',10,12]]],
- ['日',27,[]]];
+ ['六',26,[['10:00','戶外跑步課','王教練','w',10,12]]]];
 const QR=(()=>{const N=25,o=[];let s=7;const r=()=>{s=(s*9301+49297)%233280;return s/233280};
   const f=(y0,x0)=>{for(const[R,K]of[[0,0],[0,N-7],[N-7,0]]){const y=y0-R,x=x0-K;if(y>=0&&y<7&&x>=0&&x<7)return(y===0||y===6||x===0||x===6||(y>=2&&y<=4&&x>=2&&x<=4))?1:0}return null};
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const v=f(y,x);o.push((v===null?r()>.52:v)?'#17130f':'#fff')}return o.map(c=>`<i style="background:${c}"></i>`).join('')})();
@@ -187,7 +187,7 @@ const fillColor=(b,c)=>b>=c?'#b91c1c':b/c>=.75?'#ea580c':'#f5a26b';
 const spark=(wk,h)=>`<span class="spark"${h?` style="height:${h}px;max-width:110px"`:''}>${wk.map(v=>`<i style="height:${v?v*33:6}%;background:${v?'#f5a26b':'#e7e1da'}"></i>`).join('')}</span>`;
 
 function home(ph){
-  const R=risky(),todo=R.filter(m=>!S.contacted[m.id]).length,today=W[4][2];
+  const R=risky(),todo=R.filter(m=>!S.contacted[m.id]).length,today=W[5][2];
   return `<div class="wrap">
   <div class="head"><div><div class="mute" style="font-size:14px">12 月 25 日（五）</div><h1>早安，Jeff</h1></div>
    <div class="qa"><button class="btn p" data-toast="示範版：將開啟購課表單（選擇會員、方案與付款方式）">＋ 新增購課</button><button class="btn" data-toast="示範版：將開啟新增會員表單">新增會員</button><button class="btn" data-toast="示範版：將開啟記一筆收支">記一筆收支</button><button class="btn" data-qr="1">簽到 QR</button></div></div>
@@ -207,16 +207,16 @@ function home(ph){
    </section>
    <div style="display:flex;flex-direction:column;gap:${ph?12:16}px">
     <section class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2>今日課程</h2><button class="link" data-go="sch">查看課表 ›</button></div>
-     ${today.map(([t,ti,co,k,b,c])=>`<button class="row" style="width:100%;text-align:left;background:none;border:0;border-top:1px solid #f0ebe5" data-cls="4-${t}"><b>${t}</b><span style="min-width:0"><span style="display:block">${ti}</span><span class="s13 mute">${co}</span></span>${t==='09:00'?chip('已完成','ok'):t==='12:00'?chip('簽到 4/6','warn'):chip(k==='pt'?'未開始':`${b}/${c} 人`,'mute')}</button>`).join('')}</section>
+     ${today.map(([t,ti,co,k,b,c])=>`<button class="row" style="width:100%;text-align:left;background:none;border:0;border-top:1px solid #f0ebe5" data-cls="5-${t}"><b>${t}</b><span style="min-width:0"><span style="display:block">${ti}</span><span class="s13 mute">${co}</span></span>${t==='09:00'?chip('已完成','ok'):t==='12:00'?chip('簽到 4/6','warn'):chip(k==='pt'?'未開始':`${b}/${c} 人`,'mute')}</button>`).join('')}</section>
     <section class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2>本月新客</h2><button class="link" data-leads="1">潛在客戶 ›</button></div>
      <div class="funnel"><div class="fn"><b>12</b><span class="s12">詢問</span></div><div class="fn"><b>8</b><span class="s12">預約體驗</span></div><div class="fn"><b>7</b><span class="s12">已體驗</span></div><div class="fn last"><b>4</b><span class="s12">成交</span></div></div>
      <div class="s13 mute" style="margin-top:8px">詢問成交率 33%・<span class="stale">2 位體驗後逾 5 天未聯絡</span></div></section>
    </div>
   </div></div>`}
 
-const wdOf=d=>(new Date(2026,11,d).getDay()+6)%7;
-function dayCls(d){const wi=wdOf(d);if(d>=21&&d<=27)return W[wi][2];
-  return W[wi][2].map(([t,ti,co,k,b,c,wl])=>{if(k==='pt')return[t,ti,co,k,d>27?d%2:1,c];let n=Math.max(2,Math.min(c,b+(d*7)%3-1));if(d>27)n=Math.max(2,n-3);return[t,ti,co,k,n,c,0]})}
+const wdOf=d=>new Date(2026,11,d).getDay();
+function dayCls(d){const wi=wdOf(d);if(d>=20&&d<=26)return W[wi][2];
+  return W[wi][2].map(([t,ti,co,k,b,c,wl])=>{if(k==='pt')return[t,ti,co,k,d>26?d%2:1,c];let n=Math.max(2,Math.min(c,b+(d*7)%3-1));if(d>26)n=Math.max(2,n-3);return[t,ti,co,k,n,c,0]})}
 function schedule(ph){
   const mon=S.sv==='month';
   const card=(di,[t,ti,co,k,b,c,wl],date)=>`<button class="cls ${k}" data-cls="${di}-${t}-${date}"><b>${t}</b> ${ti}<div class="mute">${co}</div>${k==='pt'?`<div class="s12 mute">${b?'已預約':'可預約'}</div>`:`<div class="s12" style="display:flex;justify-content:space-between"><span>${b}/${c} 人</span>${wl?`<span class="stale">候補 ${wl}</span>`:''}</div><div class="fill"><i style="width:${Math.round(b/c*100)}%;background:${fillColor(b,c)}"></i></div>`}</button>`;
@@ -225,10 +225,10 @@ function schedule(ph){
   const seg=`<div class="seg" role="tablist"><button role="tab" class="${!mon?'on':''}" data-sv="week">週</button><button role="tab" class="${mon?'on':''}" data-sv="month">月</button></div>`;
   let body,sub,note;
   if(!mon){
-    sub='12/21（一）– 12/27（日）';
+    sub='12/20（日）– 12/26（六）';
     body=ph?`<div class="days">${W.map(([d,n],i)=>`<button class="dchip${S.day===i?' on':''}" data-day="${i}">${d}<b>${n}</b></button>`).join('')}</div>
      <div style="display:flex;flex-direction:column;gap:8px">${W[S.day][2].length?W[S.day][2].map(x=>card(S.day,x,W[S.day][1])).join(''):'<div class="card mute" style="text-align:center">休館</div>'}</div>`
-     :`<div class="week">${W.map(([d,n,cs],i)=>`<div class="day${i===4?' today':''}"><div class="dh"><span>週${d}</span><b>12/${n}</b></div>${cs.length?cs.map(x=>card(i,x,n)).join(''):'<div class="s13 mute" style="margin:auto">休館</div>'}</div>`).join('')}</div>`;
+     :`<div class="week">${W.map(([d,n,cs],i)=>`<div class="day${i===5?' today':''}"><div class="dh"><span>週${d}</span><b>12/${n}</b></div>${cs.length?cs.map(x=>card(i,x,n)).join(''):'<div class="s13 mute" style="margin:auto">休館</div>'}</div>`).join('')}</div>`;
     note='本週團課坐滿率 78%。週三 12:00 TRX 額滿且有 2 人候補，建議加開；週二 19:30 伸展放鬆坐滿率僅 50%。';
   }else{
     sub='2026 年 12 月';
@@ -241,8 +241,8 @@ function schedule(ph){
         :cs.slice(0,3).map(([t,ti,,k,b,c])=>`<span class="me ${k}${k!=='pt'&&b>=c?' full':''}">${t} ${ti.replace(' 團課','').replace('私教・','私・')}</span>`).join('')+(cs.length>3?`<span class="s12 mute">另有 ${cs.length-3} 堂</span>`:'')}</button>`};
     const sel=dayCls(S.mday),swi=wdOf(S.mday);
     body=`<div class="sumrow"><span class="pill">團課 ${gn} 堂</span><span class="pill">平均坐滿 ${Math.round(gb/gc*100)}%</span><span class="pill">額滿 ${full} 堂</span><span class="pill">私教 ${pn} 堂</span></div>
-     <div class="mgrid">${'一二三四五六日'.split('').map(x=>`<div class="mh">${x}</div>`).join('')}${cells.map(cell).join('')}</div>
-     <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h2>12/${S.mday}（${'一二三四五六日'[swi]}）</h2><span class="s13 mute">${sel.length?sel.length+' 堂課':'休館'}</span></div>
+     <div class="mgrid">${'日一二三四五六'.split('').map(x=>`<div class="mh">${x}</div>`).join('')}${cells.map(cell).join('')}</div>
+     <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h2>12/${S.mday}（${'日一二三四五六'[swi]}）</h2><span class="s13 mute">${sel.length?sel.length+' 堂課':'休館'}</span></div>
       <div style="display:grid;grid-template-columns:${ph?'1fr':'repeat(4,minmax(0,1fr))'};gap:8px">${sel.length?sel.map(x=>card(swi,x,S.mday)).join(''):'<div class="s13 mute">當日無排課</div>'}</div></div>`;
     note='12 月週三中午 TRX 幾乎每週額滿，建議固定加開一班；週二晚間伸展放鬆整月坐滿率約五成。';
   }
