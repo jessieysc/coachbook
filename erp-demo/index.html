@@ -105,7 +105,7 @@ function home(){
   const today=[['09:00','私教・林小美','王教練','已完成','ok'],['12:00','TRX 團課（6/8 人）','王教練','簽到 4/6','warn'],['19:00','核心訓練團課（8/10 人）','林教練','還沒開始','mute'],['20:00','私教・黃志豪','林教練','還沒開始','mute']];
   const todo=[['exp',cnt('exp'),'位會員方案 7 天內到期','#c2410c'],['low',cnt('low'),'位會員剩不到 2 堂','#c2410c'],['idle',cnt('idle'),'位會員超過 30 天沒來','#1d4ed8'],['used',cnt('used'),'位已用完，還沒續約','#b91c1c']];
   return `<div class="wrap">
-  <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px"><div><div class="mute" style="font-size:14px">12 月 25 日（五）</div><h1>早安，王店長</h1></div><span class="mute" style="font-size:14px">2026 年 12 月</span></div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px"><div><div class="mute" style="font-size:14px">12 月 25 日（五）</div><h1>早安，Jeff</h1></div><span class="mute" style="font-size:14px">2026 年 12 月</span></div>
   <div class="kpi">
    <div class="card"><div class="lab">本月實收</div><div class="big">$86,400</div><div class="sm">現金 21,600・轉帳 64,800</div></div>
    <div class="card"><div class="lab">本月營收（已上課）</div><div class="big">$71,250</div><div class="sm" style="color:#047857">比上月 +3.3%</div></div>
@@ -136,7 +136,7 @@ function qr(){
   const ck=[['08:52','林小美','私教・王教練','教練完成時扣','掃碼'],['11:48','吳佩珊','TRX 團課','已扣 1 堂，剩 1 堂','掃碼'],['11:50','陳大明','TRX 團課','無限方案，不扣堂','掃碼'],['11:55','李建宏','TRX 團課','無限方案，不扣堂','掃碼'],['11:58','鄭家豪','TRX 團課','已扣 1 堂，剩 6 堂','補簽'],['12:03','張雅婷','TRX 團課','已扣 1 堂，剩 13 堂','掃碼']];
   return `<div class="wrap"><h1>簽到</h1><div class="two">
   <section class="card" style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:18px">
-   <b style="font-size:17px">小森訓練室・簽到 QR code</b>
+   <b style="font-size:17px">阡然訓練室・簽到 QR code</b>
    <div class="qr" role="img" aria-label="場館簽到 QR code（示範圖）">${QR}</div>
    <div class="mute" style="font-size:14px;max-width:340px">印出來貼在門口。會員用 app 掃描就會簽到；有預約的課自動扣堂，沒預約會先問要上哪一堂。</div>
    <div style="display:flex;gap:8px"><button class="btn" data-toast="示範版：會打開列印畫面">列印</button><button class="btn" data-toast="示範版：會下載 QR code 圖片">下載圖片</button></div>
@@ -191,7 +191,7 @@ function render(){
   const page={home,mem:()=>members(ph),qr,pay,fin}[S.tab]();
   const keepScroll=app.querySelector('main')?.scrollTop||0,focusQ=document.activeElement?.id==='q';
   app.className='app'+(ph?' phone':'');
-  app.innerHTML=(ph?'':`<nav class="side" aria-label="主選單"><div style="padding:4px 10px 18px"><b style="font-size:18px">小森訓練室</b><div class="s13 mute">場館管理</div><span class="demo">示範版・資料都是假的</span></div>${nav}<div class="s13 mute" style="margin-top:auto;padding:10px">王店長・方案：工作室版</div></nav>`)
+  app.innerHTML=(ph?'':`<nav class="side" aria-label="主選單"><div style="padding:4px 10px 18px"><b style="font-size:18px">阡然訓練室</b><div class="s13 mute">場館管理</div><span class="demo">示範版・資料都是假的</span></div>${nav}<div class="s13 mute" style="margin-top:auto;padding:10px">Jeff・方案：工作室版</div></nav>`)
     +`<main>${ph?'<div class="demo-bar">示範版・資料都是假的，按鈕不會真的送出</div>':''}${page}</main>`+(ph?`<nav class="tabs" aria-label="主選單">${nav}</nav>`:'')
     +memDrawer()+coachDrawer()+(S.toast?`<div class="toast" role="status">${S.toast}</div>`:'');
   const mn=app.querySelector('main');if(mn&&!S._newTab)mn.scrollTop=keepScroll;S._newTab=false;
