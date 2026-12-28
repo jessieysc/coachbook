@@ -324,8 +324,8 @@ function render(){
   const page={home,sch:schedule,mem:members,pay,fin}[S.tab](ph);
   const keep=app.querySelector('main')?.scrollTop||0,focusQ=document.activeElement?.id==='q';
   app.className='app'+(ph?' phone':'');
-  app.innerHTML=(ph?'':`<nav class="side" aria-label="主選單"><div style="padding:4px 10px 18px"><b style="font-size:18px">阡然訓練室</b><div class="s13 mute">場館管理</div><span class="demo">示範版・資料都是假的</span></div>${nav}<button class="nb" data-qr="1">${ic('qr')}<span>簽到 QR</span></button><div class="s13 mute" style="margin-top:auto;padding:10px">Jeff・方案：工作室版</div></nav>`)
-    +`<main>${ph?'<div class="demo-bar">示範版・資料都是假的，按鈕不會真的送出</div>':''}${page}</main>`+(ph?`<nav class="tabs" aria-label="主選單">${nav}</nav>`:'')
+  app.innerHTML=(ph?'':`<nav class="side" aria-label="主選單"><div style="padding:4px 10px 18px"><b style="font-size:18px">阡然訓練室</b><div class="s13 mute">場館管理</div><span class="demo">示範版 使用模擬資料</span></div>${nav}<button class="nb" data-qr="1">${ic('qr')}<span>簽到 QR</span></button><div class="s13 mute" style="margin-top:auto;padding:10px">Jeff・方案：工作室版</div></nav>`)
+    +`<main>${ph?'<div class="demo-bar">示範版 使用模擬資料，按鈕不會真的送出</div>':''}${page}</main>`+(ph?`<nav class="tabs" aria-label="主選單">${nav}</nav>`:'')
     +memDrawer()+coachDrawer()+clsDrawer()+qrDrawer()+(S.toast?`<div class="toast" role="status">${S.toast}</div>`:'');
   const mn=app.querySelector('main');if(mn)mn.scrollTop=S._new?0:keep;S._new=false;
   if(focusQ){const q=document.getElementById('q');q.focus();q.setSelectionRange(q.value.length,q.value.length)}
