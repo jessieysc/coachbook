@@ -218,7 +218,7 @@ const D={done:{},trxIn:['陳大明','吳佩珊','李建宏','何美玲'],trxWait
  conf:{w:{ok:true,at:'12/24'},l:{ok:false},c:{ok:false}},
  rates:{w:{tiers:[35,40,45],fee:800},l:{tiers:[35,40,45],base:250,per:30},c:{rent:300}},next:{},
  adj:{w:[],l:[],c:[]},snap:null,paid:false,deferred:158900,cash:21600,tr:64800,
- ledger:[['12/24','團課 3 個月方案','李建宏','轉帳',12000],['12/22','團課 10 堂（續約）','吳佩珊','現金',5000],['12/20','私教 12 堂','黃志豪','轉帳',19200],['12/18','退款：團課 5 堂未使用','王曉明','轉帳',-2400],['12/15','場地費 12/1–12/15','陳教練','轉帳',3000],['12/10','水電費 11 月','台電・自來水','轉帳',-4200],['12/05','11 月教練薪資','王教練・林教練','轉帳',-35880],['12/01','12 月房租','房東','轉帳',-35000]],
+ ledger:[['12/24','團課 3 個月方案','李建宏','轉帳',12000],['12/22','團課 10 堂','許庭瑋','現金',5000],['12/20','私教 12 堂','黃志豪','轉帳',19200],['12/18','退款：團課 5 堂未使用','王曉明','轉帳',-2400],['12/15','場地費 12/1–12/15','陳教練','轉帳',3000],['12/10','水電費 11 月','台電・自來水','轉帳',-4200],['12/05','11 月教練薪資','王教練・林教練','轉帳',-35880],['12/01','12 月房租','房東','轉帳',-35000]],
  expenses:39200,
  feed:[['11:55','scan','何美玲簽到 TRX 團課，扣 1 堂（剩 12 堂）'],['11:50','scan','李建宏簽到 TRX 團課（不限堂數方案）'],['11:48','scan','吳佩珊簽到 TRX 團課，扣 1 堂（剩 1 堂）'],['11:46','scan','陳大明簽到 TRX 團課（不限堂數方案）'],['08:56','scan','林小美到場（私教課於教練完成後扣堂）']]};
 const SRC={app:['教練 app','s-app'],scan:['會員掃碼','s-scan'],desk:['場館後台','s-desk']};
@@ -282,7 +282,7 @@ function home(ph){
     <div class="s13 mute" style="margin:2px 0 4px">系統依出席變化與剩餘堂數，列出可能流失的會員，建議每週檢視兩次。</div>
     ${R.map(m=>{const cc=S.contacted[m.id];return `<div class="risk"><div style="min-width:0"><span class="lvl ${m.lv}">${m.lv==='h'?'高風險':'中風險'}</span><button class="link" style="min-height:0;color:#17130f" data-mem="${m.id}">${m.name}</button><div class="s13 mute">${m.why}・${m.plan}</div></div>
       <div style="display:flex;gap:6px">${cc?`<span class="btn s done" style="display:inline-flex;align-items:center">已聯絡 12/25</span>`:`<button class="btn s" data-copy="${m.id}">複製關懷訊息</button><button class="btn s soft" data-contact="${m.id}">標記已聯絡</button>`}</div></div>`}).join('')}
-    <div class="risk" style="grid-template-columns:1fr auto"><span><span class="lvl m" style="background:#fff7ed">續約</span>${cnt('exp')+cnt('low')} 位快到期（期限將至 ${cnt('exp')} 位・剩 2 堂以下 ${cnt('low')} 位）</span><button class="link" data-todo="exp">查看名單 ›</button></div>
+    <div class="risk" style="grid-template-columns:1fr auto"><span><span class="lvl m" style="background:#fff7ed">續約</span>${cnt('exp')+cnt('low')} 位快到期（期限將至 ${cnt('exp')} 位・剩 2 堂以內 ${cnt('low')} 位）</span><button class="link" data-todo="exp">查看名單 ›</button></div>
    </section>
    <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>即時動態</h2><span class="s13 mute">教練 app、會員掃碼與後台操作</span></div>
     ${D.feed.slice(0,6).map(([t,src,tx],i)=>`<div class="feed${i===0&&S.flashKey?' hl':''}"><span class="mute s13">${t}</span><span>${srcChip(src)} ${esc(tx)}</span></div>`).join('')}</section>
@@ -370,7 +370,7 @@ function pay(ph){
   const c=calc(),n=confCount(),step=D.paid?4:D.snap||n===3?3:2;
   const sum=k=>{const x=c.co[k];return k==='c'?`自有學員 ${x.n} 堂・場地費每堂 $${x.rent}`:`私教 ${x.n} 堂（${x.rate}%）・團課 ${x.grp.length} 堂${x.adj?`・調整 ${money(x.adj)}`:''}`};
   return `<div class="wrap">
-  <div class="head"><div><h1>教練薪資</h1><div class="mute" style="font-size:14px">2026 年 12 月（計算至 12/25）・每月 5 日發薪</div></div><div class="qa" style="${ph?'grid-template-columns:repeat(2,minmax(0,1fr))':''}"><button class="btn" data-rates="1">${S.rates?'收起薪資設定':'薪資設定'}</button><button class="btn" data-toast="已匯出 12 月薪資 Excel（示範）">匯出 Excel</button></div></div>
+  <div class="head"><div><h1>教練薪資</h1><div class="mute" style="font-size:14px">2026 年 12 月（計算至 12/25）・每月 5 日發薪</div></div><div class="qa" style="${ph?'grid-template-columns:repeat(2,minmax(0,1fr))':''}"><button class="btn" data-rates="1">${S.rates?'收起薪資設定':'薪資設定'}</button><button class="btn" data-toast="示範版：正式版會匯出當月薪資 Excel">匯出 Excel</button></div></div>
   <div class="card"><div class="steps"><span class="step ok"><i>✓</i>依課表與簽到自動計算</span><span class="sep"></span><span class="step ${step===2?'on':'ok'}"><i>${step===2?'2':'✓'}</i>教練確認（${n}/3）</span><span class="sep"></span><span class="step ${step===3?'on':step===4?'ok':''}"><i>${step===4?'✓':'3'}</i>鎖定並付款</span></div>
    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px"><span class="s13 mute">${D.paid?'12 月薪資已付款，並記入收支紀錄。':D.snap?'12 月已鎖定，金額不再變動。完成付款後請標記已付款。':n<3?`教練完成課程後金額會即時更新。尚有 ${3-n} 位教練未確認結算單，全數確認後才能鎖定。`:'三位教練皆已確認，可以鎖定 12 月。'}</span>${D.paid?chip('已付款','ok'):D.snap?'<button class="btn s done" data-paid="1">標記已付款</button>':`<button class="btn s p" data-lock="1"${n<3?' style="opacity:.5"':''}>鎖定 12 月</button>`}</div></div>
   ${S.rates?`<div class="rates">${['w','l','c'].map(rateCard).join('')}</div>`:''}
@@ -382,7 +382,7 @@ function pay(ph){
 function fin(ph){
   const c=calc(),ms=['7月','8月','9月','10月','11月','12月'],bv=[.72,.8,.85,.91,.96].map(x=>REV0*x).concat(c.revenue),mx=Math.max(...bv)*1.1;
   return `<div class="wrap">
-  <div class="head"><h1>財務</h1><div class="qa" style="${ph?'grid-template-columns:repeat(2,minmax(0,1fr))':''}"><button class="btn" data-form="exp">＋ 記一筆支出</button><button class="btn" data-toast="已匯出 12 月收支 Excel（示範）">匯出 Excel（會計用）</button></div></div>
+  <div class="head"><h1>財務</h1><div class="qa" style="${ph?'grid-template-columns:repeat(2,minmax(0,1fr))':''}"><button class="btn" data-form="exp">＋ 記一筆支出</button><button class="btn" data-toast="示範版：正式版會匯出當月收支 Excel">匯出 Excel（會計用）</button></div></div>
   ${S.confirmed?'':`<div class="card" style="border-color:#fed7aa;background:#fffaf5"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><b>1 筆轉帳待確認</b><div class="s13 mute">12/24 陳柏宇・私教 6 堂 $10,200・帳號後五碼 48213</div></div><button class="btn s p" data-confirm="1">確認入帳</button></div></div>`}
   <div class="kpi">
    <div class="card${hl('cash')}"><div class="lab">本月實收</div><div class="big">${money(D.cash+D.tr)}</div><div class="sm">現金 ${money(D.cash)}・轉帳 ${money(D.tr)}</div></div>
@@ -445,7 +445,7 @@ function coachDrawer(){const k=S.coach;if(!k)return'';const c=calc(),x=c.co[k],c
   ${body}${adjBlk}
   <div style="display:flex;justify-content:space-between;align-items:center;border-top:2px solid #17130f;padding-top:10px"><b style="font-size:16px">${k==='c'?'教練應付場館':'場館應付'}</b><b style="font-size:22px;color:${x.total<0?'#b91c1c':'#17130f'}">${money(Math.abs(x.total))}</b></div>
   <div class="note">${locked?'12 月已鎖定，金額不再變動。之後的修正請列入 1 月調整項。':cs[0]==='已確認'?`教練已在 ${D.conf[k].at} 透過 app 確認這張結算單。`:D.conf[k].stale?'結算單在教練確認後有更新（新完成的課程或調整項），教練需在 app 重新確認。':'教練尚未確認。教練可在 app 查看每堂課的明細並按確認。'}</div>
-  ${foot(fb('匯出 PDF','data-toast="示範版：將下載 PDF 結算單"'),cs[0]==='已確認'||locked?fb('在教練 app 查看',`data-app="${k}"`,1):fb('提醒教練確認',`data-toast="已透過 app 通知${CN[k]}確認結算單"`,1))}
+  ${foot(fb('匯出 PDF','data-toast="示範版尚未開放此功能"'),cs[0]==='已確認'||locked?fb('在教練 app 查看',`data-app="${k}"`,1):fb('提醒教練確認',`data-toast="示範版：正式版會通知${CN[k]}確認"`,1))}
   </div></div>`}
 function clsDrawer(){if(!S.cls)return'';const[di,t,dt]=S.cls.split('-'),d=W[+di],date=dt?+dt:d[1],x=dayCls(date).find(c=>c[0]===t);if(!x)return'';const[,ti,co,k,b,c,wl]=x,pt=k==='pt';
   const names=['陳大明','吳佩珊','李建宏','何美玲','蘇俊傑','楊雅雯','謝宗翰','郭家瑜','王曉明','林佳穎','曾子豪','鄭家豪'];
@@ -463,8 +463,8 @@ function qrDrawer(){if(!S.qr)return'';
   return `<div class="ov" data-close="1"><div class="drawer" role="dialog" aria-label="簽到 QR code">
   ${dTop('簽到 QR code','阡然訓練室')}
   <div class="qr" role="img" aria-label="場館簽到 QR code（示範圖）">${QR}</div>
-  <div class="s13 mute" style="text-align:center">請列印後張貼於入口。會員以 app 掃描即可簽到；已預約的課程自動扣堂，未預約者將先選擇課程。</div>
-  <div style="display:flex;gap:8px;justify-content:center"><button class="btn" data-toast="示範版：將開啟列印畫面">列印</button><button class="btn" data-toast="示範版：將下載 QR code 圖片">下載圖片</button></div>
+  <div class="s13 mute" style="text-align:center">請列印後張貼於入口。會員以手機掃描即可簽到；已預約的課程自動扣堂，未預約者將先選擇課程。</div>
+  <div style="display:flex;gap:8px;justify-content:center"><button class="btn" data-toast="示範版尚未開放此功能">列印</button><button class="btn" data-toast="示範版尚未開放此功能">下載圖片</button></div>
   <div><b>今日已簽到 ${ck.length} 人</b>${ck.map(([t,n,c,d])=>`<div class="li"><span><span class="mute">${t}</span> ${n}<span class="s12 mute" style="display:block">${c}・${d}</span></span><span class="pill" style="align-self:center">掃碼</span></div>`).join('')}</div>
   <div class="note">扣堂規則：團課於掃碼時扣堂；私教課於教練按下「完成上課」時扣堂，掃碼僅記錄出席，不會重複扣堂。</div>
   </div></div>`}
@@ -534,7 +534,7 @@ function render(){
   const page={home,sch:schedule,mem:members,pay,fin}[S.tab](ph);
   const keep=app.querySelector('main')?.scrollTop||0,act=document.activeElement,fid=act&&act.dataset&&act.dataset.f&&act.tagName==='INPUT'&&act.type!=='radio'?act.dataset.f:null,focusQ=act?.id==='q';
   app.className='app'+(ph?' phone':'')+(S.app&&!ph?' withp':'');
-  app.innerHTML=(ph?'':`<nav class="side" aria-label="主選單"><div style="padding:4px 10px 18px"><b style="font-size:18px">阡然訓練室</b><div class="s13 mute">場館管理</div><span class="demo">示範版 使用模擬資料</span></div>${nav}<button class="nb" data-qr="1">${ic('qr')}<span>簽到 QR</span></button><button class="nb${S.app?' on':''}" data-app="${S.appC}">${ic('phone')}<span>教練 app 畫面</span></button><div class="s13 mute" style="margin-top:auto;padding:10px">Jeff・方案：工作室版</div></nav>`)
+  app.innerHTML=(ph?'':`<nav class="side" aria-label="主選單"><div style="padding:4px 10px 18px"><b style="font-size:18px">阡然訓練室</b><div class="s13 mute">場館管理</div><span class="demo">示範版 使用模擬資料</span></div>${nav}<button class="nb" data-qr="1">${ic('qr')}<span>簽到 QR</span></button><button class="nb${S.app?' on':''}" data-app="${S.appC}">${ic('phone')}<span>教練 app 畫面</span></button><div class="s13 mute" style="margin-top:auto;padding:10px">Jeff</div></nav>`)
     +`<main>${ph?`<div class="demo-bar">示範版 使用模擬資料，操作不會實際送出・<button class="link s12" style="min-height:0" data-app="${S.appC}">開啟教練 app 畫面</button></div>`:''}${page}</main>`+(ph?`<nav class="tabs" aria-label="主選單">${nav}</nav>`:'')
     +appPanel(ph)+memDrawer()+coachDrawer()+clsDrawer()+qrDrawer()+formDrawer()+(S.toast?`<div class="toast" role="status">${S.toast}</div>`:'');
   const mn=app.querySelector('main');if(mn)mn.scrollTop=S._new?0:keep;S._new=false;
