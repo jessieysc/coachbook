@@ -195,7 +195,7 @@ function home(ph){
    <div class="card"><div class="lab">有效會員</div><div class="big">46 人</div><div class="sm"><span class="up">本月 +4 新會員</span>・<span class="down">流失 1</span></div></div>
    <div class="card"><div class="lab">本月營收（已上課）</div><div class="big">$71,250</div><div class="sm up">較上月 +3.3%</div></div>
    <div class="card"><div class="lab">預收款（未上課）</div><div class="big">$158,900</div><div class="sm">會員已付款、尚未使用的堂數</div></div>
-   <div class="card"><div class="lab">團課坐滿率</div><div class="big">78%</div><div class="sm">未到率 4%・候補 2 人</div></div>
+   <div class="card"><div class="lab">團課平均報名率</div><div class="big">78%</div><div class="sm">未到率 4%・候補 2 人</div></div>
   </div>
   <div class="two">
    <section class="card">
@@ -229,7 +229,7 @@ function schedule(ph){
     body=ph?`<div class="days">${W.map(([d,n],i)=>`<button class="dchip${S.day===i?' on':''}" data-day="${i}">${d}<b>${n}</b></button>`).join('')}</div>
      <div style="display:flex;flex-direction:column;gap:8px">${W[S.day][2].length?W[S.day][2].map(x=>card(S.day,x,W[S.day][1])).join(''):'<div class="card mute" style="text-align:center">休館</div>'}</div>`
      :`<div class="week">${W.map(([d,n,cs],i)=>`<div class="day${i===5?' today':''}"><div class="dh"><span>週${d}</span><b>12/${n}</b></div>${cs.length?cs.map(x=>card(i,x,n)).join(''):'<div class="s13 mute" style="margin:auto">休館</div>'}</div>`).join('')}</div>`;
-    note='本週團課坐滿率 78%。週三 12:00 TRX 額滿且有 2 人候補，建議加開；週二 19:30 伸展放鬆坐滿率僅 50%。';
+    note='本週團課平均報名率 78%。週三 12:00 TRX 額滿且有 2 人候補，建議加開；週二 19:30 伸展放鬆報名率僅 50%。';
   }else{
     sub='2026 年 12 月';
     const off=wdOf(1),cells=[];for(let i=0;i<off;i++)cells.push(0);for(let d=1;d<=31;d++)cells.push(d);
@@ -240,11 +240,11 @@ function schedule(ph){
       return `<button class="mc${d===25?' today':''}${d<25?' past':''}${S.mday===d?' sel':''}" data-mday="${d}" aria-label="12 月 ${d} 日，${cs.length?cs.length+' 堂課':'休館'}"><span class="mn">${d}</span>${ph?`<span class="dots">${cs.map(x=>`<i style="background:${col[x[3]]}"></i>`).join('')}</span>`
         :cs.slice(0,3).map(([t,ti,,k,b,c])=>`<span class="me ${k}${k!=='pt'&&b>=c?' full':''}">${t} ${ti.replace(' 團課','').replace('私教・','私・')}</span>`).join('')+(cs.length>3?`<span class="s12 mute">另有 ${cs.length-3} 堂</span>`:'')}</button>`};
     const sel=dayCls(S.mday),swi=wdOf(S.mday);
-    body=`<div class="sumrow"><span class="pill">團課 ${gn} 堂</span><span class="pill">平均坐滿 ${Math.round(gb/gc*100)}%</span><span class="pill">額滿 ${full} 堂</span><span class="pill">私教 ${pn} 堂</span></div>
+    body=`<div class="sumrow"><span class="pill">團課 ${gn} 堂</span><span class="pill">團課平均報名率 ${Math.round(gb/gc*100)}%</span><span class="pill">額滿 ${full} 堂</span><span class="pill">私教 ${pn} 堂</span></div>
      <div class="mgrid">${'日一二三四五六'.split('').map(x=>`<div class="mh">${x}</div>`).join('')}${cells.map(cell).join('')}</div>
      <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h2>12/${S.mday}（${'日一二三四五六'[swi]}）</h2><span class="s13 mute">${sel.length?sel.length+' 堂課':'休館'}</span></div>
       <div style="display:grid;grid-template-columns:${ph?'1fr':'repeat(4,minmax(0,1fr))'};gap:8px">${sel.length?sel.map(x=>card(swi,x,S.mday)).join(''):'<div class="s13 mute">當日無排課</div>'}</div></div>`;
-    note='12 月週三中午 TRX 幾乎每週額滿，建議固定加開一班；週二晚間伸展放鬆整月坐滿率約五成。';
+    note='12 月週三中午 TRX 幾乎每週額滿，建議固定加開一班；週二晚間伸展放鬆整月報名率約五成。';
   }
   return `<div class="wrap">
   <div class="head"><div><h1>課表</h1><div class="mute" style="font-size:14px">${sub}</div></div>
